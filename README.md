@@ -10,8 +10,22 @@ Vue 3 + Pinia + Vite  ⇄  WebSocket (1 Hz push) + REST  ⇄  Node · Express ·
 
 ## Run it
 
+**As a desktop app** (Electron):
+
 ```bash
 npm install
+npm run desktop      # builds the UI and opens the Surge window
+```
+
+The window has a native title bar with live speeds, a tray icon (Show · Pause all · Resume all · Turtle mode · Quit)
+and **keeps downloading when you close it** — quit from the tray menu or with `Ctrl+Q`. Only one copy runs at a time:
+launching Surge again, or passing it a magnet link / `.torrent` path (`electron . "magnet:?xt=…"`), hands the
+request to the running copy. Window size and position are remembered. Windows may ask once to allow Surge through
+the firewall — that is what lets peers connect.
+
+**As a headless web app** (browser UI, e.g. for a server or NAS):
+
+```bash
 npm run serve        # builds the UI, then serves everything on http://127.0.0.1:8787
 ```
 
@@ -21,7 +35,8 @@ Development with hot reload (UI on http://localhost:5173, API on :8787):
 npm run dev
 ```
 
-Environment: `PORT` (default 8787) · `HOST` (default 127.0.0.1) · `SURGE_DATA` (default `~/.surge`; holds
+The desktop app and the web server share the same data folder, so they show the same torrents (don't run both at once).
+Environment: `PORT` (default 8787; the desktop app falls back to a random port if it is taken) · `HOST` (default 127.0.0.1) · `SURGE_DATA` (default `~/.surge`; holds
 `settings.json`, `state.json` and saved `.torrent` files). Default download folder: `~/Downloads/Surge`.
 
 ## Features
@@ -56,8 +71,10 @@ downloaded data, so **don't expose it to a network** (`HOST=0.0.0.0`) without pu
 ## Layout
 
 ```
+electron/           desktop shell: main process (window, tray, single instance) + preload
 server/engine.js   torrent engine: queue, persistence, per-file priorities, stats
-server/index.js    REST + WebSocket + range streaming + folder browser
+server/app.js      startServer(): REST + WebSocket + range streaming + folder browser
+server/index.js    CLI entry for `npm start`
 src/stores/        Pinia stores (engine connection, UI prefs)
 src/components/    drawer, rows, modals, chart, palette …
 src/views/         Torrents · Statistics · Settings

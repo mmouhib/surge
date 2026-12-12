@@ -84,7 +84,7 @@ const current = computed(() => ({ overview: OverviewTab, files: FilesTab, peers:
 
 <style scoped>
 .drawer {
-  position: fixed; z-index: 60; top: 12px; right: 12px; bottom: 48px; width: min(600px, calc(100vw - 24px)); background: color-mix(in srgb, var(--bg-2) 94%, transparent);
+  position: fixed; z-index: 60; top: calc(12px + var(--tb)); right: 12px; bottom: 48px; width: min(600px, calc(100vw - 24px)); background: color-mix(in srgb, var(--bg-2) 94%, transparent);
   display: flex; flex-direction: column; border-radius: var(--r-xl); overflow: hidden;
 }
 header { display: flex; align-items: center; gap: 14px; padding: 18px 16px 12px 20px; }

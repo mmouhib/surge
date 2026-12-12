@@ -38,15 +38,16 @@
         <span class="t">Uncategorized</span>
         <span class="count">{{ engine.categoryCounts[''] }}</span>
       </button>
+    </nav>
 
-      <div class="label">Manage</div>
+    <div class="manage">
       <button class="item" :class="{ active: route.name === 'stats' }" @click="go('/stats')">
         <ChartNoAxesCombined :size="17" /><span class="t">Statistics</span>
       </button>
       <button class="item" :class="{ active: route.name === 'settings' }" @click="go('/settings')">
         <Settings :size="17" /><span class="t">Settings</span>
       </button>
-    </nav>
+    </div>
 
     <div class="live card">
       <div class="speeds">
@@ -137,6 +138,9 @@ nav { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: col
 .count.alert { color: #fff; background: var(--err); border-radius: 999px; padding: 0 6px; }
 .swatch { width: 9px; height: 9px; border-radius: 50%; margin: 0 4px; flex: none; box-shadow: 0 0 10px -1px currentColor; }
 
+.manage { display: grid; gap: 2px; padding-top: 8px; margin-top: 4px; border-top: 1px solid var(--border); }
+@media (max-height: 760px) { .live .graph { display: none; } }
+@media (max-height: 640px) { .live { display: none; } }
 .live { padding: 12px; display: grid; gap: 10px; margin-top: 8px; }
 .speeds { display: flex; justify-content: space-between; font-size: 13px; }
 .sp { display: flex; align-items: center; gap: 5px; }
@@ -153,7 +157,7 @@ nav { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: col
 .turtle.on .pip { background: var(--warn); box-shadow: 0 0 8px var(--warn); animation: pulse-dot 1.6s infinite; }
 
 @media (max-width: 980px) {
-  .side { position: fixed; inset: 0 auto 0 0; width: min(300px, 86vw); z-index: 50; background: var(--glass); transform: translateX(-102%); transition: transform .3s var(--ease); box-shadow: var(--shadow); }
+  .side { position: fixed; inset: var(--tb) auto 0 0; width: min(300px, 86vw); z-index: 50; background: var(--glass); transform: translateX(-102%); transition: transform .3s var(--ease); box-shadow: var(--shadow); }
   .side.open { transform: none; }
 }
 </style>

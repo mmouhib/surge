@@ -27,6 +27,7 @@ export const useUi = defineStore('ui', () => {
     const dark = theme.value === 'dark' || (theme.value === 'system' && mq.matches)
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
     document.documentElement.dataset.accent = accent.value
+    window.surgeDesktop?.setTheme(dark ? 'dark' : 'light')
   }
   watch([theme, accent], applyTheme, { immediate: true })
   mq.addEventListener?.('change', applyTheme)

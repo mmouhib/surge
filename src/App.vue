@@ -1,4 +1,5 @@
 <template>
+  <TitleBar v-if="desktop" />
   <div class="shell" :class="{ 'drawer-open': drawerOpen, 'nav-open': ui.sidebarOpen }">
     <AppSidebar />
     <div v-if="ui.sidebarOpen" class="scrim" @click="ui.sidebarOpen = false" />
@@ -49,6 +50,7 @@ import StatusBar from './components/StatusBar.vue'
 import ToastHost from './components/ToastHost.vue'
 import ContextMenu from './components/ContextMenu.vue'
 import TorrentDrawer from './components/TorrentDrawer.vue'
+import TitleBar from './components/TitleBar.vue'
 
 const AddTorrentModal = defineAsyncComponent(() => import('./components/AddTorrentModal.vue'))
 const CreateTorrentModal = defineAsyncComponent(() => import('./components/CreateTorrentModal.vue'))
@@ -60,6 +62,7 @@ const ui = useUi()
 const engine = useEngine()
 const route = useRoute()
 
+const desktop = !!window.surgeDesktop
 const drawerOpen = computed(() => !!ui.drawerId && route.name === 'torrents')
 
 let dragDepth = 0
@@ -122,7 +125,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.shell { display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); height: 100vh; height: 100dvh; }
+.shell { display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); height: calc(100vh - var(--tb)); height: calc(100dvh - var(--tb)); }
 .main { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
 .content { position: relative; min-height: 0; overflow: auto; padding: 4px 28px 24px; transition: padding-right .35s var(--ease); scroll-behavior: smooth; }
 .scrim { display: none; }
