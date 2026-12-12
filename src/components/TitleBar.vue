@@ -3,7 +3,7 @@
     <div class="live tabular">
       <span class="d"><ArrowDown :size="13" />{{ speed(engine.global.downSpeed) }}</span>
       <span class="u"><ArrowUp :size="13" />{{ speed(engine.global.upSpeed) }}</span>
-      <span v-if="engine.counts.downloading" class="n">{{ engine.counts.downloading }} downloading</span>
+      <span v-if="engine.counts.downloading" class="n">{{ $t('titlebar.downloading', { n: engine.counts.downloading }) }}</span>
     </div>
   </div>
 </template>

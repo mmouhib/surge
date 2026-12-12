@@ -59,8 +59,25 @@ Environment: `PORT` (default 8787; the desktop app falls back to a random port i
 - Details drawer: Overview · Files · Peers (client detection, speeds) · Trackers · Piece map
 - Command palette (`Ctrl/⌘ K`), multi-select with Shift/Ctrl, context menus, toasts, desktop notifications
 - Responsive down to phone width
+- **7 languages**: English, Français, Español, Ελληνικά, Русский, Italiano and العربية (full right-to-left layout).
+  Picked automatically from your browser/OS, switchable in Settings → Language or the command palette; the tray menu follows too
 
 **Shortcuts** — `Ctrl/⌘+K` palette · `Ctrl/⌘+O` add · paste a magnet anywhere · `/` search · `Del` remove · `Esc` close
+
+## Translations
+
+Strings live in `src/i18n/locales/*.json` (flat dotted keys, `{placeholders}`, CLDR plural objects). The translator is a
+small dependency-free module (`src/i18n/index.js`) because `vue-i18n` compiles messages with `eval`, which Surge's
+Content-Security-Policy forbids. Languages load lazily, so only the active one is downloaded.
+
+```bash
+npm run i18n:check          # every language: same keys, same {placeholders}, correct plural forms
+```
+
+To add a language: copy `en.json` to `xx.json`, translate the values, add it to `LOCALES` and `loaders` in
+`src/i18n/index.js` (and to `electron/strings.cjs` for the tray), then run the check. Open `/?lang=qps` to see a
+pseudo-locale that wraps every translated string in ⟦ ⟧ — any English text *not* wrapped was missed.
+The translations were produced by AI and checked mechanically, not by native speakers — corrections are welcome.
 
 ## Security notes
 
@@ -71,7 +88,8 @@ downloaded data, so **don't expose it to a network** (`HOST=0.0.0.0`) without pu
 ## Layout
 
 ```
-electron/           desktop shell: main process (window, tray, single instance) + preload
+electron/           desktop shell: main process (window, tray, single instance) + preload + tray strings
+src/i18n/          translator + locale files · tools/check-locale.cjs validates them
 server/engine.js   torrent engine: queue, persistence, per-file priorities, stats
 server/app.js      startServer(): REST + WebSocket + range streaming + folder browser
 server/index.js    CLI entry for `npm start`

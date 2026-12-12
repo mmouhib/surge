@@ -38,7 +38,7 @@ const originOk = req => {
   } catch { return false }
 }
 app.use((req, res, next) => {
-  if (!hostOk(req) || !originOk(req)) return res.status(403).json({ error: 'Forbidden origin' })
+  if (!hostOk(req) || !originOk(req)) return res.status(403).json({ error: 'Forbidden origin', code: 'forbiddenOrigin' })
   next()
 })
 
@@ -123,23 +123,23 @@ const addOpts = b => ({
 
 api.post('/torrents/preview', json, wrap(async (req, res) => res.json(await engine.preview(req.body?.source))))
 api.post('/torrents/preview-file', express.raw({ type: '*/*', limit: '20mb' }), wrap(async (req, res) => {
-  if (!Buffer.isBuffer(req.body) || !req.body.length) throw new HttpError(400, 'Empty file')
+  if (!Buffer.isBuffer(req.body) || !req.body.length) throw new HttpError(400, 'Empty file', 'emptyFile')
   res.json(await engine.preview(req.body))
 }))
 
 api.post('/torrents', json, wrap(async (req, res) => {
   const sources = (Array.isArray(req.body?.sources) ? req.body.sources : [req.body?.source]).filter(Boolean)
-  if (!sources.length) throw new HttpError(400, 'Nothing to add')
+  if (!sources.length) throw new HttpError(400, 'Nothing to add', 'nothingToAdd')
   const added = []; const errors = []
   for (const s of sources) {
-    try { added.push(await engine.add(s, addOpts(req.body))) } catch (e) { errors.push({ source: String(s).slice(0, 80), error: e.message }) }
+    try { added.push(await engine.add(s, addOpts(req.body))) } catch (e) { errors.push({ source: String(s).slice(0, 80), error: e.message, code: e.code, params: e.params }) }
   }
   pushState()
   res.status(added.length ? 201 : 400).json({ added, errors })
 }))
 
 api.post('/torrents/upload', express.raw({ type: '*/*', limit: '20mb' }), wrap(async (req, res) => {
-  if (!Buffer.isBuffer(req.body) || !req.body.length) throw new HttpError(400, 'Empty file')
+  if (!Buffer.isBuffer(req.body) || !req.body.length) throw new HttpError(400, 'Empty file', 'emptyFile')
   const q = req.query
   const opts = {
     path: q.path || undefined,
@@ -180,7 +180,7 @@ api.post('/torrents/bulk', json, wrap(async (req, res) => {
     if (action === 'remove') await engine.remove(id, { deleteFiles: !!deleteFiles })
     else if (action === 'category') engine.update(id, { category })
     else if (act[action]) await act[action](id)
-    else throw new HttpError(400, 'Unknown action')
+    else throw new HttpError(400, 'Unknown action', 'badAction')
   }
   pushState()
   res.json({ ok: true })
@@ -188,7 +188,7 @@ api.post('/torrents/bulk', json, wrap(async (req, res) => {
 
 api.post('/torrents/:id/action', json, wrap(async (req, res) => {
   const fn = act[req.body?.action]
-  if (!fn) throw new HttpError(400, 'Unknown action')
+  if (!fn) throw new HttpError(400, 'Unknown action', 'badAction')
   await fn(req.params.id)
   pushState()
   res.json({ ok: true })
@@ -214,13 +214,13 @@ api.delete('/torrents/:id', wrap(async (req, res) => {
 
 api.get('/torrents/:id/detail', (req, res) => {
   const d = engine.detail(req.params.id)
-  if (!d) throw new HttpError(404, 'Torrent not found')
+  if (!d) throw new HttpError(404, 'Torrent not found', 'notFound')
   res.json(d)
 })
 
 api.get('/torrents/:id/file', wrap(async (req, res) => {
   const f = engine.torrentFilePath(req.params.id)
-  if (!f) throw new HttpError(404, 'The .torrent file is not available yet (waiting for metadata)')
+  if (!f) throw new HttpError(404, 'The .torrent file is not available yet (waiting for metadata)', 'torrentFileUnavailable')
   const name = (engine.records.get(req.params.id).name || 'torrent').replace(/[^\w.\- ]+/g, '_')
   res.download(f, `${name}.torrent`)
 }))
@@ -253,7 +253,7 @@ api.get('/torrents/:id/files/:idx/stream', wrap(async (req, res) => {
   let stream
   if (live) stream = live.createReadStream({ start, end })
   else if (diskPath && fs.existsSync(diskPath) && fs.statSync(diskPath).size >= size) stream = fs.createReadStream(diskPath, { start, end })
-  else throw new HttpError(409, 'This torrent is stopped — resume it to stream or download this file')
+  else throw new HttpError(409, 'This torrent is stopped — resume it to stream or download this file', 'torrentStopped')
   const safeName = path.basename(meta.path).replace(/["\r\n]/g, '_')
   res.set({
     'Content-Type': MIME[ext] || 'application/octet-stream',
@@ -282,7 +282,7 @@ api.get('/fs', wrap(async (req, res) => {
   const p = req.query.path ? path.resolve(String(req.query.path)) : home
   const withFiles = req.query.files === '1'
   let entries
-  try { entries = await fsp.readdir(p, { withFileTypes: true }) } catch (e) { throw new HttpError(400, `Cannot open folder: ${e.code || e.message}`) }
+  try { entries = await fsp.readdir(p, { withFileTypes: true }) } catch (e) { throw new HttpError(400, `Cannot open folder: ${e.code || e.message}`, 'cannotOpenFolder', { reason: e.code || e.message }) }
   const list = []
   for (const e of entries) {
     if (e.name.startsWith('$') || e.name === 'System Volume Information') continue
@@ -301,7 +301,7 @@ api.get('/fs', wrap(async (req, res) => {
 
 api.post('/fs/mkdir', json, wrap(async (req, res) => {
   const p = req.body?.path
-  if (typeof p !== 'string' || !path.isAbsolute(p)) throw new HttpError(400, 'Absolute path required')
+  if (typeof p !== 'string' || !path.isAbsolute(p)) throw new HttpError(400, 'Absolute path required', 'absolutePath')
   await fsp.mkdir(p, { recursive: true })
   res.json({ path: p })
 }))
@@ -320,7 +320,7 @@ if (fs.existsSync(path.join(DIST, 'index.html'))) {
 app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
   const status = err.status || (err.type === 'entity.too.large' ? 413 : 500)
   if (status >= 500) console.error(err)
-  res.status(status).json({ error: err.message || 'Internal error' })
+  res.status(status).json({ error: err.message || 'Internal error', ...(err instanceof HttpError ? { code: err.code, params: err.params } : {}) })
 })
 
 const listen = p => new Promise((resolve, reject) => {

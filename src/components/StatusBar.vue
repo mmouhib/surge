@@ -1,12 +1,12 @@
 <template>
   <footer class="status">
     <div class="grp">
-      <span class="conn" :class="{ ok: engine.connected }"><i />{{ engine.connected ? 'Engine online' : 'Reconnecting…' }}</span>
+      <span class="conn" :class="{ ok: engine.connected }"><i />{{ engine.connected ? $t('bar.online') : $t('bar.reconnecting') }}</span>
       <span class="sep" />
-      <span class="hide-sm" title="DHT nodes"><Network :size="13" />{{ engine.global.dht === false ? 'DHT off' : `DHT ${engine.global.dhtNodes}` }}</span>
-      <span title="Connected peers"><Users :size="13" />{{ engine.global.peers }} peers</span>
-      <span class="hide-sm" title="Listening port"><Plug :size="13" />{{ engine.global.port ?? '—' }}</span>
-      <span class="hide-sm" title="Free disk space in the download folder"><HardDrive :size="13" />{{ engine.global.freeSpace != null ? bytes(engine.global.freeSpace) + ' free' : '—' }}</span>
+      <span class="hide-sm" :title="$t('bar.dhtNodes')"><Network :size="13" />{{ engine.global.dht === false ? $t('bar.dhtOff') : $t('bar.dht', { n: engine.global.dhtNodes }) }}</span>
+      <span :title="$t('bar.peersTitle')"><Users :size="13" />{{ $t('bar.peers', { n: engine.global.peers }) }}</span>
+      <span class="hide-sm" :title="$t('bar.port')"><Plug :size="13" />{{ engine.global.port ?? '—' }}</span>
+      <span class="hide-sm" :title="$t('bar.disk')"><HardDrive :size="13" />{{ engine.global.freeSpace != null ? $t('bar.free', { size: bytes(engine.global.freeSpace) }) : '—' }}</span>
     </div>
     <div class="grp">
       <span class="s down"><ArrowDown :size="13" />{{ speed(engine.global.downSpeed) }}<em v-if="engine.global.downLimit">/ {{ bytes(engine.global.downLimit * 1024) }}/s</em></span>

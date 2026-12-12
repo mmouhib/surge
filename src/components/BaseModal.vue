@@ -9,7 +9,7 @@
               <p v-if="subtitle">{{ subtitle }}</p>
             </div>
           </slot>
-          <button v-if="closable" class="btn btn-ghost btn-icon btn-sm" aria-label="Close" @click="emit('close')"><X /></button>
+          <button v-if="closable" class="btn btn-ghost btn-icon btn-sm" :aria-label="$t('common.close')" @click="emit('close')"><X /></button>
         </header>
         <div class="body"><slot /></div>
         <footer v-if="$slots.footer"><slot name="footer" /></footer>

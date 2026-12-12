@@ -6,28 +6,28 @@
   >
     <div class="lead">
       <ProgressRing :progress="t.progress" :status="t.status" :size="compact ? 34 : 46" :stroke="compact ? 3 : 4" />
-      <button class="check" :class="{ on: selected }" :aria-label="selected ? 'Deselect' : 'Select'" @click.stop="$emit('toggle', $event)"><Check :size="15" :stroke-width="3" /></button>
+      <button class="check" :class="{ on: selected }" :aria-label="selected ? $t('row.deselect') : $t('row.select')" @click.stop="$emit('toggle', $event)"><Check :size="15" :stroke-width="3" /></button>
     </div>
 
     <div class="main">
       <div class="l1">
         <h3 class="name" :title="t.name">{{ t.name }}</h3>
-        <span v-if="category" class="chip cat" :style="{ '--k': category.color }"><i class="dot" />{{ category.name }}</span>
-        <span v-if="t.forced" class="flag" title="Force started — ignores the queue"><Zap :size="12" /></span>
-        <span v-if="t.sequential" class="flag" title="Sequential download"><ListOrdered :size="12" /></span>
+        <span v-if="category" class="chip cat" :style="{ '--k': category.color }"><i class="dot" />{{ $cat(category) }}</span>
+        <span v-if="t.forced" class="flag" :title="$t('row.forced')"><Zap :size="12" /></span>
+        <span v-if="t.sequential" class="flag" :title="$t('row.sequential')"><ListOrdered :size="12" /></span>
       </div>
       <div v-if="!compact" class="l2">
-        <span class="status">{{ meta.label }}<template v-if="t.status === 'queued'"> · #{{ t.queuePos + 1 }}</template></span>
+        <span class="status">{{ statusLabel(t.status) }}<template v-if="t.status === 'queued'"> · {{ $t('row.queuePos', { n: t.queuePos + 1 }) }}</template></span>
         <template v-if="t.hasMetadata">
           <span class="dotsep" />
-          <span class="tabular">{{ t.progress >= 1 ? bytes(total) : `${bytes(t.done)} of ${bytes(total)}` }}</span>
+          <span class="tabular">{{ t.progress >= 1 ? bytes(total) : $t('row.of', { done: bytes(t.done), total: bytes(total) }) }}</span>
         </template>
         <template v-if="showEta"><span class="dotsep" /><span class="tabular eta"><Clock :size="12" />{{ eta(t.eta) }}</span></template>
         <template v-if="running && t.hasMetadata">
           <span class="dotsep" />
-          <span class="tabular" title="Connected peers (seeds)"><Users :size="12" />{{ t.peers }} peer{{ t.peers === 1 ? '' : 's' }}<template v-if="t.seeds"> · {{ t.seeds }} seed{{ t.seeds === 1 ? '' : 's' }}</template></span>
+          <span class="tabular" :title="$t('row.peersTitle')"><Users :size="12" />{{ $t('row.peers', { n: t.peers }) }}<template v-if="t.seeds"> · {{ $t('row.seeds', { n: t.seeds }) }}</template></span>
         </template>
-        <template v-if="t.uploaded > 0 || t.status === 'seeding'"><span class="dotsep" /><span class="tabular" title="Share ratio"><Repeat2 :size="12" />{{ ratioStr(t.ratio) }}</span></template>
+        <template v-if="t.uploaded > 0 || t.status === 'seeding'"><span class="dotsep" /><span class="tabular" :title="$t('row.ratioTitle')"><Repeat2 :size="12" />{{ ratioStr(t.ratio) }}</span></template>
         <span v-if="t.error" class="err">{{ t.error }}</span>
       </div>
       <div class="bar" :class="{ live: t.status === 'downloading' }"><i :style="{ width: pct(t.progress, 2) }" /></div>
@@ -41,10 +41,10 @@
     </div>
 
     <div class="actions" @click.stop>
-      <button v-if="running" class="btn btn-ghost btn-icon btn-sm" title="Pause" @click="$emit('pause')"><Pause /></button>
-      <button v-else class="btn btn-ghost btn-icon btn-sm" title="Resume" @click="$emit('resume')"><Play /></button>
-      <button class="btn btn-ghost btn-icon btn-sm hide-m" title="Open folder" @click="$emit('folder')"><FolderOpen /></button>
-      <button class="btn btn-ghost btn-icon btn-sm" title="More" @click="$emit('menu', $event)"><Ellipsis /></button>
+      <button v-if="running" class="btn btn-ghost btn-icon btn-sm" :title="$t('common.pause')" @click="$emit('pause')"><Pause /></button>
+      <button v-else class="btn btn-ghost btn-icon btn-sm" :title="$t('common.resume')" @click="$emit('resume')"><Play /></button>
+      <button class="btn btn-ghost btn-icon btn-sm hide-m" :title="$t('common.openFolder')" @click="$emit('folder')"><FolderOpen /></button>
+      <button class="btn btn-ghost btn-icon btn-sm" :title="$t('common.more')" @click="$emit('menu', $event)"><Ellipsis /></button>
     </div>
   </article>
 </template>
@@ -52,7 +52,7 @@
 <script setup>
 import { computed } from 'vue'
 import { Check, Pause, Play, FolderOpen, Ellipsis, ArrowDown, ArrowUp, Users, Repeat2, Zap, ListOrdered, Clock } from 'lucide-vue-next'
-import { STATUS } from '../utils/icons'
+import { STATUS, statusLabel } from '../utils/icons'
 import { bytes, speed, eta, pct, ratioStr } from '../utils/format'
 import ProgressRing from './ProgressRing.vue'
 
@@ -69,7 +69,7 @@ const showEta = computed(() => props.t.status === 'downloading' && props.t.eta !
 .row {
   position: relative; display: grid; align-items: center; gap: 16px;
   grid-template-columns: 46px minmax(0, 1fr) 54px 118px 112px;
-  padding: 14px 14px 14px 16px;
+  padding: 14px; padding-inline-start: 16px;
   border: 1px solid var(--border); border-radius: var(--r-lg);
   background: var(--surface); backdrop-filter: blur(10px);
   cursor: pointer; outline: none;
@@ -108,11 +108,12 @@ const showEta = computed(() => props.t.status === 'downloading' && props.t.eta !
 
 .bar { position: relative; height: 6px; border-radius: 99px; background: var(--track); overflow: hidden; }
 .compact .bar { height: 4px; }
-.bar i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 70%, #000), var(--c)); transition: width .8s var(--ease); min-width: 0; }
+.bar i { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 99px; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 70%, #000), var(--c)); transition: width .8s var(--ease); min-width: 0; }
 .bar.live i::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, transparent 0 8px, rgba(255, 255, 255, .22) 8px 16px); background-size: 40px 100%; animation: shimmer 1s linear infinite; }
+:root[dir='rtl'] .bar i { transform: scaleX(-1); } /* keep the bright end on the leading edge */
 .seeding .bar i, .completed .bar i { background: linear-gradient(90deg, color-mix(in srgb, var(--ok) 60%, #000), var(--ok)); }
 
-.pct { font-size: 14px; font-weight: 700; text-align: right; letter-spacing: -.02em; }
+.pct { font-size: 14px; font-weight: 700; text-align: end; letter-spacing: -.02em; }
 .speeds { display: grid; gap: 3px; font-size: 12.5px; font-weight: 600; }
 .speeds span { display: flex; align-items: center; gap: 5px; }
 .d { color: var(--down); } .u { color: var(--up); }
@@ -129,7 +130,7 @@ const showEta = computed(() => props.t.status === 'downloading' && props.t.eta !
   .row, .compact { gap: 12px; }
   .row { grid-template-columns: 46px minmax(0, 1fr) 104px; }
   .compact { grid-template-columns: 34px minmax(0, 1fr) 104px; }
-  .actions { position: absolute; top: 8px; right: 8px; opacity: 0; padding: 2px; border-radius: var(--r-md); background: var(--glass); border: 1px solid var(--border-2); backdrop-filter: blur(10px); }
+  .actions { position: absolute; top: 8px; inset-inline-end: 8px; opacity: 0; padding: 2px; border-radius: var(--r-md); background: var(--glass); border: 1px solid var(--border-2); backdrop-filter: blur(10px); }
   .row:hover .actions, .row:focus-within .actions { opacity: 1; }
 }
 @container (max-width: 440px) {

@@ -4,25 +4,25 @@
       <div class="logo"><Zap :size="19" :stroke-width="2.6" fill="currentColor" /></div>
       <div>
         <div class="name">Surge</div>
-        <div class="tag">Torrent client</div>
+        <div class="tag">{{ $t('sidebar.tagline') }}</div>
       </div>
     </div>
 
     <nav class="scroll">
-      <div class="label">Library</div>
+      <div class="label">{{ $t('sidebar.library') }}</div>
       <button
         v-for="f in FILTERS" :key="f.id" class="item"
         :class="{ active: onTorrents && ui.filter === f.id && ui.category === null }"
         @click="pickFilter(f.id)"
       >
         <component :is="icons[f.icon]" :size="17" />
-        <span class="t">{{ f.label }}</span>
+        <span class="t">{{ $t(f.labelKey) }}</span>
         <span class="count" :class="{ alert: f.id === 'errored' && engine.counts[f.id] }">{{ engine.counts[f.id] }}</span>
       </button>
 
       <div class="label">
-        Categories
-        <button class="mini" title="Manage categories" @click="go('/settings#categories')">Edit</button>
+        {{ $t('sidebar.categories') }}
+        <button class="mini" :title="$t('sidebar.manageCategories')" @click="go('/settings#categories')">{{ $t('sidebar.edit') }}</button>
       </div>
       <button
         v-for="c in engine.categories" :key="c.id" class="item"
@@ -30,22 +30,22 @@
         @click="pickCategory(c.id)"
       >
         <span class="swatch" :style="{ background: c.color }" />
-        <span class="t">{{ c.name }}</span>
+        <span class="t">{{ $cat(c) }}</span>
         <span class="count">{{ engine.categoryCounts[c.id] || 0 }}</span>
       </button>
       <button v-if="engine.categoryCounts['']" class="item" :class="{ active: onTorrents && ui.category === '' }" @click="pickCategory('')">
         <span class="swatch" style="background: var(--text-3)" />
-        <span class="t">Uncategorized</span>
+        <span class="t">{{ $t('sidebar.uncategorized') }}</span>
         <span class="count">{{ engine.categoryCounts[''] }}</span>
       </button>
     </nav>
 
     <div class="manage">
       <button class="item" :class="{ active: route.name === 'stats' }" @click="go('/stats')">
-        <ChartNoAxesCombined :size="17" /><span class="t">Statistics</span>
+        <ChartNoAxesCombined :size="17" /><span class="t">{{ $t('nav.statistics') }}</span>
       </button>
       <button class="item" :class="{ active: route.name === 'settings' }" @click="go('/settings')">
-        <Settings :size="17" /><span class="t">Settings</span>
+        <Settings :size="17" /><span class="t">{{ $t('nav.settings') }}</span>
       </button>
     </div>
 
@@ -60,11 +60,11 @@
       </div>
       <button
         class="turtle" :class="{ on: engine.settings?.altSpeedActive }"
-        :title="engine.settings?.altSpeedActive ? 'Alternative speed limits are ON' : 'Enable alternative speed limits'"
+        :title="engine.settings?.altSpeedActive ? $t('turtle.titleOn') : $t('turtle.titleOff')"
         @click="engine.toggleAltSpeed()"
       >
         <component :is="engine.settings?.altSpeedActive ? Turtle : Rabbit" :size="16" />
-        <span>{{ engine.settings?.altSpeedActive ? 'Turtle mode on' : 'Full speed' }}</span>
+        <span>{{ engine.settings?.altSpeedActive ? $t('turtle.on') : $t('turtle.off') }}</span>
         <i class="pip" />
       </button>
     </div>
@@ -107,7 +107,7 @@ const go = p => { ui.sidebarOpen = false; router.push(p) }
 .side {
   display: flex; flex-direction: column; min-height: 0;
   padding: 18px 14px 14px; gap: 6px;
-  border-right: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
   background: linear-gradient(180deg, color-mix(in srgb, var(--bg-2) 70%, transparent), transparent);
   backdrop-filter: blur(14px);
 }
@@ -126,15 +126,15 @@ nav { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: col
 .item {
   position: relative; display: flex; align-items: center; gap: 11px; width: 100%;
   padding: 8px 10px; border: 0; border-radius: var(--r-md);
-  background: transparent; color: var(--text-2); text-align: left; font-weight: 550; font-size: 13.5px;
+  background: transparent; color: var(--text-2); text-align: start; font-weight: 550; font-size: 13.5px;
   transition: background .15s, color .15s;
 }
 .item:hover { background: var(--surface-2); color: var(--text); }
 .item.active { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); }
-.item.active::before { content: ''; position: absolute; left: -6px; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: linear-gradient(var(--accent), var(--accent-3)); }
+.item.active::before { content: ''; position: absolute; inset-inline-start: -6px; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: linear-gradient(var(--accent), var(--accent-3)); }
 .item.active svg { color: var(--accent); }
 .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.count { font-size: 11.5px; font-weight: 650; color: var(--text-3); font-variant-numeric: tabular-nums; min-width: 18px; text-align: right; }
+.count { font-size: 11.5px; font-weight: 650; color: var(--text-3); font-variant-numeric: tabular-nums; min-width: 18px; text-align: end; }
 .count.alert { color: #fff; background: var(--err); border-radius: 999px; padding: 0 6px; }
 .swatch { width: 9px; height: 9px; border-radius: 50%; margin: 0 4px; flex: none; box-shadow: 0 0 10px -1px currentColor; }
 
@@ -153,11 +153,11 @@ nav { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: col
 }
 .turtle:hover { border-color: var(--border-2); color: var(--text); }
 .turtle.on { background: color-mix(in srgb, var(--warn) 16%, transparent); border-color: color-mix(in srgb, var(--warn) 50%, transparent); color: var(--warn); }
-.pip { margin-left: auto; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.pip { margin-inline-start: auto; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); }
 .turtle.on .pip { background: var(--warn); box-shadow: 0 0 8px var(--warn); animation: pulse-dot 1.6s infinite; }
 
 @media (max-width: 980px) {
-  .side { position: fixed; inset: var(--tb) auto 0 0; width: min(300px, 86vw); z-index: 50; background: var(--glass); transform: translateX(-102%); transition: transform .3s var(--ease); box-shadow: var(--shadow); }
+  .side { position: fixed; inset-block: var(--tb) 0; inset-inline-start: 0; width: min(300px, 86vw); z-index: 50; background: var(--glass); transform: translateX(calc(-102% * var(--dir))); transition: transform .3s var(--ease); box-shadow: var(--shadow); }
   .side.open { transform: none; }
 }
 </style>

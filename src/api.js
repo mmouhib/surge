@@ -7,11 +7,14 @@ async function req (method, url, body, { raw, headers } = {}) {
     }
   }
   let res
-  try { res = await fetch(url, init) } catch { throw new Error('Cannot reach the Surge engine. Is it running?') }
+  try { res = await fetch(url, init) } catch { throw Object.assign(new Error('Cannot reach the Surge engine. Is it running?'), { code: 'noReach' }) }
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
-    const err = new Error(data.error || data.errors?.[0]?.error || `Request failed (${res.status})`)
+    const first = data.errors?.[0]
+    const err = new Error(data.error || first?.error || `Request failed (${res.status})`)
     err.status = res.status
+    err.code = data.code || first?.code || (data.error || first ? undefined : 'requestFailed')
+    err.params = data.params || first?.params || { status: res.status }
     err.data = data
     throw err
   }

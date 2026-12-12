@@ -12,7 +12,8 @@
     "start": "node server/index.js",
     "serve": "npm run build && npm start",
     "desktop": "vite build && electron .",
-    "desktop:fast": "electron ."
+    "desktop:fast": "electron .",
+    "i18n:check": "node tools/check-locale.cjs"
   },
   "engines": {
     "node": ">=20"

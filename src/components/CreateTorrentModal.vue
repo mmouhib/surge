@@ -1,36 +1,36 @@
 <template>
-  <BaseModal title="Create torrent" subtitle="Share a file or folder from this computer — Surge starts seeding it right away" width="620px" @close="!busy && (ui.modals.create = false)" :closable="!busy">
+  <BaseModal :title="$t('hero.create')" :subtitle="$t('create.subtitle')" width="620px" @close="!busy && (ui.modals.create = false)" :closable="!busy">
     <div class="form">
       <label class="field">
-        Content to share
+        {{ $t('create.content') }}
         <div class="row">
           <input v-model="source" class="input mono" placeholder="C:\path\to\file-or-folder" spellcheck="false">
-          <button class="btn" type="button" @click="picking = true"><FolderOpen />Browse</button>
+          <button class="btn" type="button" @click="picking = true"><FolderOpen />{{ $t('common.browse') }}</button>
         </div>
       </label>
       <div class="two">
-        <label class="field">Name <span class="hint">optional</span><input v-model="name" class="input" placeholder="Defaults to the file or folder name"></label>
-        <label class="field">Piece size
+        <label class="field">{{ $t('create.name') }} <span class="hint">{{ $t('create.optional') }}</span><input v-model="name" class="input" :placeholder="$t('create.namePlaceholder')"></label>
+        <label class="field">{{ $t('create.pieceSize') }}
           <select v-model="pieceLength" class="select"><option v-for="p in pieces" :key="p.v" :value="p.v">{{ p.l }}</option></select>
         </label>
       </div>
-      <label class="field">Comment <span class="hint">optional</span><input v-model="comment" class="input" placeholder="Shown to people who download it"></label>
-      <label class="field">Trackers <span class="hint">one per line</span>
+      <label class="field">{{ $t('ov.comment') }} <span class="hint">{{ $t('create.optional') }}</span><input v-model="comment" class="input" :placeholder="$t('create.commentPlaceholder')"></label>
+      <label class="field">{{ $t('tab.trackers') }} <span class="hint">{{ $t('create.onePerLine') }}</span>
         <textarea v-model="trackers" class="textarea mono" rows="4" spellcheck="false" style="font-size: 12px" />
       </label>
       <label class="priv">
         <BaseSwitch v-model="isPrivate" />
-        <div><b>Private torrent</b><span>Disables DHT and peer exchange so only your trackers distribute it</span></div>
+        <div><b>{{ $t('ov.private') }}</b><span>{{ $t('create.privateHint') }}</span></div>
       </label>
-      <div class="note"><Info :size="15" />The data is shared from its current location — nothing is copied. Keep Surge running to seed.</div>
+      <div class="note"><Info :size="15" />{{ $t('create.note') }}</div>
     </div>
     <template #footer>
-      <button class="btn" :disabled="busy" @click="ui.modals.create = false">Cancel</button>
+      <button class="btn" :disabled="busy" @click="ui.modals.create = false">{{ $t('common.cancel') }}</button>
       <button class="btn btn-primary" :disabled="!valid || busy" @click="submit">
-        <Loader v-if="busy" class="spin" /><Hammer v-else />{{ busy ? 'Hashing…' : 'Create & seed' }}
+        <Loader v-if="busy" class="spin" /><Hammer v-else />{{ busy ? $t('create.hashing') : $t('create.submit') }}
       </button>
     </template>
-    <FolderPicker v-if="picking" mode="any" title="Choose a file or folder to share" @close="picking = false" @pick="p => { source = p; picking = false }" />
+    <FolderPicker v-if="picking" mode="any" :title="$t('create.pickTitle')" @close="picking = false" @pick="p => { source = p; picking = false }" />
   </BaseModal>
 </template>
 
@@ -40,6 +40,7 @@ import { FolderOpen, Hammer, Loader, Info } from 'lucide-vue-next'
 import { useUi } from '../stores/ui'
 import { useEngine } from '../stores/engine'
 import { api } from '../api'
+import { t, errText } from '../i18n'
 import BaseModal from './BaseModal.vue'
 import BaseSwitch from './BaseSwitch.vue'
 import FolderPicker from './FolderPicker.vue'
@@ -57,7 +58,7 @@ const category = ref('')
 const busy = ref(false)
 const picking = ref(false)
 
-const pieces = [{ v: '', l: 'Auto (recommended)' }, ...[16, 64, 256, 512, 1024, 2048, 4096, 8192, 16384].map(k => ({ v: k * 1024, l: k >= 1024 ? `${k / 1024} MiB` : `${k} KiB` }))]
+const pieces = computed(() => [{ v: '', l: t('create.auto') }, ...[16, 64, 256, 512, 1024, 2048, 4096, 8192, 16384].map(k => ({ v: k * 1024, l: k >= 1024 ? `${k / 1024} MiB` : `${k} KiB` }))])
 const valid = computed(() => source.value.trim().length > 0)
 
 async function submit () {
@@ -69,7 +70,7 @@ async function submit () {
       private: isPrivate.value, pieceLength: pieceLength.value || undefined, category: category.value
     })
     ui.modals.create = false
-  } catch (e) { ui.toast('error', 'Could not create torrent', e.message) } finally { busy.value = false }
+  } catch (e) { ui.toast('error', t('create.failed'), errText(e)) } finally { busy.value = false }
 }
 </script>
 
@@ -77,7 +78,7 @@ async function submit () {
 .form { display: grid; gap: 14px; }
 .row { display: flex; gap: 8px; }
 .two { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; }
-.field .hint { display: inline; margin-left: 6px; }
+.field .hint { display: inline; margin-inline-start: 6px; }
 .priv { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-md); cursor: pointer; }
 .priv div { display: grid; } .priv b { font-size: 13.5px; } .priv span { font-size: 12px; color: var(--text-3); }
 .note { display: flex; gap: 9px; align-items: flex-start; font-size: 12.5px; color: var(--text-2); padding: 10px 12px; border-radius: var(--r-md); background: color-mix(in srgb, var(--accent) 9%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); }

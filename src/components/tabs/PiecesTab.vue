@@ -1,17 +1,17 @@
 <template>
   <div>
-    <div v-if="!pieces || !pieces.total" class="state">Piece map appears once metadata is available.</div>
+    <div v-if="!pieces || !pieces.total" class="state">{{ $t('pieces.empty') }}</div>
     <template v-else>
       <div class="stats">
-        <div><b class="tabular">{{ pieces.total.toLocaleString() }}</b><span>Pieces</span></div>
-        <div><b class="tabular">{{ bytes(info.pieceLength, 0) }}</b><span>Piece size</span></div>
-        <div><b class="tabular">{{ have.toLocaleString() }}</b><span>Verified</span></div>
-        <div><b class="tabular">{{ info.wired }}</b><span>Connections</span></div>
+        <div><b class="tabular">{{ pieces.total.toLocaleString() }}</b><span>{{ $t('pieces.pieces') }}</span></div>
+        <div><b class="tabular">{{ bytes(info.pieceLength, 0) }}</b><span>{{ $t('pieces.size') }}</span></div>
+        <div><b class="tabular">{{ have.toLocaleString() }}</b><span>{{ $t('pieces.verified') }}</span></div>
+        <div><b class="tabular">{{ info.wired }}</b><span>{{ $t('pieces.connections') }}</span></div>
       </div>
       <div ref="wrap" class="map card"><canvas ref="canvas" /></div>
       <div class="legend">
-        <span><i class="a" />Have</span><span><i class="b" />Partial</span><span><i class="c" />Missing</span>
-        <em v-if="pieces.total > pieces.buckets.length">Each cell groups ~{{ Math.ceil(pieces.total / pieces.buckets.length) }} pieces</em>
+        <span><i class="a" />{{ $t('pieces.have') }}</span><span><i class="b" />{{ $t('pieces.partial') }}</span><span><i class="c" />{{ $t('pieces.missing') }}</span>
+        <em v-if="pieces.total > pieces.buckets.length">{{ $t('pieces.group', { n: Math.ceil(pieces.total / pieces.buckets.length) }) }}</em>
       </div>
     </template>
   </div>
@@ -76,7 +76,7 @@ watch(pieces, () => nextTick(draw), { deep: false })
 .map { padding: 12px; }
 canvas { display: block; }
 .legend { display: flex; gap: 16px; align-items: center; margin-top: 12px; font-size: 12px; color: var(--text-3); flex-wrap: wrap; }
-.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-inline-end: 6px; vertical-align: -1px; }
 .a { background: var(--accent); } .b { background: color-mix(in srgb, var(--accent) 40%, transparent); } .c { background: var(--track); }
-.legend em { margin-left: auto; font-style: normal; }
+.legend em { margin-inline-start: auto; font-style: normal; }
 </style>

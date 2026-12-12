@@ -2,15 +2,16 @@ import { defineStore } from 'pinia'
 import { ref, shallowRef, computed } from 'vue'
 import { api } from '../api'
 import { useUi } from './ui'
+import { t, errText } from '../i18n'
 
 export const FILTERS = [
-  { id: 'all', label: 'All torrents', icon: 'Layers', test: () => true },
-  { id: 'downloading', label: 'Downloading', icon: 'ArrowDownToLine', test: t => ['downloading', 'metadata', 'checking', 'stalled'].includes(t.status) },
-  { id: 'seeding', label: 'Seeding', icon: 'Sprout', test: t => t.status === 'seeding' },
-  { id: 'completed', label: 'Completed', icon: 'CircleCheckBig', test: t => t.progress >= 1 },
-  { id: 'paused', label: 'Paused & queued', icon: 'Pause', test: t => ['paused', 'queued'].includes(t.status) },
-  { id: 'active', label: 'Active', icon: 'Activity', test: t => t.downSpeed > 0 || t.upSpeed > 0 },
-  { id: 'errored', label: 'Errors', icon: 'TriangleAlert', test: t => t.status === 'error' }
+  { id: 'all', labelKey: 'filter.all', icon: 'Layers', test: () => true },
+  { id: 'downloading', labelKey: 'filter.downloading', icon: 'ArrowDownToLine', test: t => ['downloading', 'metadata', 'checking', 'stalled'].includes(t.status) },
+  { id: 'seeding', labelKey: 'filter.seeding', icon: 'Sprout', test: t => t.status === 'seeding' },
+  { id: 'completed', labelKey: 'filter.completed', icon: 'CircleCheckBig', test: t => t.progress >= 1 },
+  { id: 'paused', labelKey: 'filter.paused', icon: 'Pause', test: t => ['paused', 'queued'].includes(t.status) },
+  { id: 'active', labelKey: 'filter.active', icon: 'Activity', test: t => t.downSpeed > 0 || t.upSpeed > 0 },
+  { id: 'errored', labelKey: 'filter.errored', icon: 'TriangleAlert', test: t => t.status === 'error' }
 ]
 
 export const useEngine = defineStore('engine', () => {
@@ -97,19 +98,19 @@ export const useEngine = defineStore('engine', () => {
 
   function onEvent (e) {
     switch (e.type) {
-      case 'added': ui.toast('info', 'Torrent added', e.name); break
+      case 'added': ui.toast('info', t('toast.added'), e.name); break
       case 'completed':
-        ui.toast('success', 'Download complete', e.name)
+        ui.toast('success', t('toast.completed'), e.name)
         if (settings.value?.notifications && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
-          new Notification('Download complete', { body: e.name, icon: '/favicon.svg' })
+          new Notification(t('toast.completed'), { body: e.name, icon: '/favicon.svg' })
         }
         break
       case 'created':
-        ui.toast('success', 'Torrent created & seeding', e.name, { action: { label: 'Save .torrent', href: api.torrentFileUrl(e.id) }, timeout: 9000 })
+        ui.toast('success', t('toast.created'), e.name, { action: { label: t('toast.saveTorrent'), href: api.torrentFileUrl(e.id) }, timeout: 9000 })
         break
-      case 'seedlimit': ui.toast('info', 'Seed limit reached', e.name); break
-      case 'error': ui.toast('error', e.name ? `Error — ${e.name}` : 'Error', e.message); break
-      case 'info': ui.toast('info', e.message); break
+      case 'seedlimit': ui.toast('info', t('toast.seedLimit'), e.name); break
+      case 'error': ui.toast('error', e.name ? t('toast.errorNamed', { name: e.name }) : t('toast.error'), e.message); break
+      case 'info': ui.toast('info', e.code ? t(`event.${e.code}`, { name: e.name }) : e.message); break
     }
   }
 
@@ -117,10 +118,10 @@ export const useEngine = defineStore('engine', () => {
   async function run (fn, ok) {
     try {
       const r = await fn()
-      if (ok) ui.toast('success', ok)
+      if (ok) ui.toast('success', typeof ok === 'function' ? ok() : ok)
       return r
     } catch (e) {
-      ui.toast('error', 'Action failed', e.message)
+      ui.toast('error', t('toast.actionFailed'), errText(e))
       return null
     }
   }
@@ -129,12 +130,12 @@ export const useEngine = defineStore('engine', () => {
   const pause = x => run(() => api.bulk(ids(x), 'pause'))
   const resume = x => run(() => api.bulk(ids(x), 'resume'))
   const forceStart = x => run(() => api.bulk(ids(x), 'force'))
-  const recheck = x => run(() => api.bulk(ids(x), 'recheck'), 'Re-checking data…')
-  const reannounce = x => run(() => api.bulk(ids(x), 'reannounce'), 'Re-announced to trackers')
+  const recheck = x => run(() => api.bulk(ids(x), 'recheck'), () => t('toast.rechecking'))
+  const reannounce = x => run(() => api.bulk(ids(x), 'reannounce'), () => t('toast.reannounced'))
   const openFolder = x => run(() => api.bulk(ids(x), 'open-folder'))
   const queueMove = (x, where) => run(() => api.bulk(ids(x), where))
   const setCategory = (x, category) => run(() => api.bulk(ids(x), 'category', { category }))
-  const remove = (x, deleteFiles) => run(() => api.bulk(ids(x), 'remove', { deleteFiles }), deleteFiles ? 'Removed with files' : 'Torrent removed')
+  const remove = (x, deleteFiles) => run(() => api.bulk(ids(x), 'remove', { deleteFiles }), () => t(deleteFiles ? 'toast.removedFiles' : 'toast.removed'))
   const toggleSequential = t => run(() => api.update(t.id, { sequential: !t.sequential }))
   const setFilePriorities = (id, map) => run(() => api.setFiles(id, map))
 

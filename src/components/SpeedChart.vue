@@ -1,8 +1,8 @@
 <template>
-  <div ref="wrap" class="chart" :style="{ height: height + 'px' }" @mousemove="onMove" @mouseleave="hover = null">
+  <div ref="wrap" class="chart" dir="ltr" :style="{ height: height + 'px' }" @mousemove="onMove" @mouseleave="hover = null">
     <canvas ref="canvas" />
     <div v-if="tip()" class="tip glass" :style="{ left: Math.min(tip().x + 14, (wrap?.clientWidth || 0) - 170) + 'px' }">
-      <div class="when">{{ tip().ago === 0 ? 'Now' : `${tip().ago}s ago` }}</div>
+      <div class="when">{{ tip().ago === 0 ? t('chart.now') : t('chart.ago', { n: tip().ago }) }}</div>
       <div class="row"><i style="background: var(--down)" />{{ speed(tip().down) }}</div>
       <div class="row"><i style="background: var(--up)" />{{ speed(tip().up) }}</div>
     </div>
@@ -12,6 +12,7 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { speed, niceMax } from '../utils/format'
+import { t } from '../i18n'
 
 const props = defineProps({
   down: { type: Array, default: () => [] },

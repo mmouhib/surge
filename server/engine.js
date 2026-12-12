@@ -136,8 +136,9 @@ function inside (base, target) {
   return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel)
 }
 
+// `code` (+ optional `params`) is a stable identifier the UI turns into a localized message
 export class HttpError extends Error {
-  constructor (status, message) { super(message); this.status = status }
+  constructor (status, message, code, params) { super(message); this.status = status; this.code = code; this.params = params }
 }
 
 export class Engine extends EventEmitter {
@@ -222,7 +223,7 @@ export class Engine extends EventEmitter {
     await new Promise(resolve => this.client.destroy(() => resolve()))
     this._createClient()
     this.restartRequired = false
-    this.emit('event', { type: 'info', message: 'Engine restarted with new connection settings' })
+    this.emit('event', { type: 'info', code: 'engineRestarted', message: 'Engine restarted with new connection settings' })
   }
 
   async shutdown () {
@@ -268,19 +269,19 @@ export class Engine extends EventEmitter {
   async resolveSource (source) {
     if (Buffer.isBuffer(source)) return { parsed: await parseTorrent(source), buffer: source }
     const s = String(source || '').trim()
-    if (!s) throw new HttpError(400, 'Nothing to add')
+    if (!s) throw new HttpError(400, 'Nothing to add', 'nothingToAdd')
     if (/^https?:\/\//i.test(s)) {
       const res = await fetch(s, { signal: AbortSignal.timeout(20_000), redirect: 'follow' })
-      if (!res.ok) throw new HttpError(400, `Could not fetch torrent (HTTP ${res.status})`)
+      if (!res.ok) throw new HttpError(400, `Could not fetch torrent (HTTP ${res.status})`, 'fetchFailed', { status: res.status })
       const buf = Buffer.from(await res.arrayBuffer())
-      if (buf.length > 20 * 1024 * 1024) throw new HttpError(400, 'Torrent file is too large')
-      try { return { parsed: await parseTorrent(buf), buffer: buf } } catch { throw new HttpError(400, 'URL did not return a valid .torrent file') }
+      if (buf.length > 20 * 1024 * 1024) throw new HttpError(400, 'Torrent file is too large', 'tooLarge')
+      try { return { parsed: await parseTorrent(buf), buffer: buf } } catch { throw new HttpError(400, 'URL did not return a valid .torrent file', 'badTorrentUrl') }
     }
     try {
       const parsed = await parseTorrent(s)
       return { parsed, buffer: null, magnet: /^magnet:/i.test(s) ? s : `magnet:?xt=urn:btih:${parsed.infoHash}` }
     } catch {
-      throw new HttpError(400, 'Not a valid magnet link, info hash or .torrent URL')
+      throw new HttpError(400, 'Not a valid magnet link, info hash or .torrent URL', 'badSource')
     }
   }
 
@@ -305,14 +306,14 @@ export class Engine extends EventEmitter {
   _resolveSavePath (opts) {
     const cat = this.settings.categories.find(c => c.id === opts.category)
     const p = opts.path || (cat && cat.path) || this.settings.downloadPath
-    if (!path.isAbsolute(p)) throw new HttpError(400, 'Save location must be an absolute path')
+    if (!path.isAbsolute(p)) throw new HttpError(400, 'Save location must be an absolute path', 'badSavePath')
     return path.normalize(p)
   }
 
   async add (source, opts = {}) {
     const { parsed, buffer, magnet } = await this.resolveSource(source)
     const id = parsed.infoHash
-    if (this.records.has(id)) throw new HttpError(409, `Already in your list: ${parsed.name || id}`)
+    if (this.records.has(id)) throw new HttpError(409, `Already in your list: ${parsed.name || id}`, 'duplicate', { name: parsed.name || id })
     const savePath = this._resolveSavePath(opts)
     await fs.mkdir(savePath, { recursive: true })
     const rec = this._hydrate({
@@ -366,7 +367,7 @@ export class Engine extends EventEmitter {
   }
 
   async createFrom (input, opts = {}) {
-    if (typeof input !== 'string' || !path.isAbsolute(input) || !existsSync(input)) throw new HttpError(400, 'Choose an existing file or folder')
+    if (typeof input !== 'string' || !path.isAbsolute(input) || !existsSync(input)) throw new HttpError(400, 'Choose an existing file or folder', 'badContent')
     const announce = Array.isArray(opts.trackers) && opts.trackers.length ? opts.trackers : PUBLIC_TRACKERS
     const seedOpts = {
       name: opts.name || undefined,
@@ -377,14 +378,14 @@ export class Engine extends EventEmitter {
       urlList: Array.isArray(opts.webSeeds) && opts.webSeeds.length ? opts.webSeeds : undefined
     }
     if (opts.pieceLength) seedOpts.pieceLength = Number(opts.pieceLength)
-    this.emit('event', { type: 'info', message: `Hashing “${path.basename(input)}”…` })
+    this.emit('event', { type: 'info', code: 'hashing', name: path.basename(input), message: `Hashing “${path.basename(input)}”…` })
     return new Promise((resolve, reject) => {
       let t
       try {
         t = this.client.seed(input, seedOpts, async torrent => {
           try {
             // webtorrent hands back the *existing* torrent when the hash is a duplicate: never overwrite its record
-            if (this.records.has(torrent.infoHash)) throw new HttpError(409, 'A torrent with identical content is already in your list')
+            if (this.records.has(torrent.infoHash)) throw new HttpError(409, 'A torrent with identical content is already in your list', 'createDuplicate')
             const buf = Buffer.from(torrent.torrentFile)
             await fs.writeFile(this._torrentFile(torrent.infoHash), buf)
             const parsed = await parseTorrent(buf)
@@ -407,7 +408,7 @@ export class Engine extends EventEmitter {
             resolve(this.summary(rec))
           } catch (err) { reject(err) }
         })
-        t.once('error', err => reject(new HttpError(409, /duplicate/i.test(err.message) ? 'A torrent with identical content is already in your list' : err.message)))
+        t.once('error', err => reject(/duplicate/i.test(err.message) ? new HttpError(409, 'A torrent with identical content is already in your list', 'createDuplicate') : new HttpError(400, err.message)))
       } catch (err) { reject(err) }
     })
   }
@@ -818,7 +819,7 @@ export class Engine extends EventEmitter {
   // ───────────────────────── commands ─────────────────────────
   rec (id) {
     const r = this.records.get(id)
-    if (!r) throw new HttpError(404, 'Torrent not found')
+    if (!r) throw new HttpError(404, 'Torrent not found', 'notFound')
     return r
   }
 
@@ -865,7 +866,7 @@ export class Engine extends EventEmitter {
   moveInQueue (id, where) {
     const list = [...this.records.values()].sort((a, b) => a.queuePos - b.queuePos)
     const idx = list.findIndex(r => r.id === id)
-    if (idx < 0) throw new HttpError(404, 'Torrent not found')
+    if (idx < 0) throw new HttpError(404, 'Torrent not found', 'notFound')
     const [item] = list.splice(idx, 1)
     const to = { top: 0, bottom: list.length, up: Math.max(0, idx - 1), down: Math.min(list.length, idx + 1) }[where] ?? idx
     list.splice(to, 0, item)
@@ -886,7 +887,7 @@ export class Engine extends EventEmitter {
 
   setFilePriorities (id, map) {
     const r = this.rec(id)
-    if (!r.hasMetadata) throw new HttpError(409, 'Waiting for metadata')
+    if (!r.hasMetadata) throw new HttpError(409, 'Waiting for metadata', 'noMetadata')
     const prio = r.filePrio ? [...r.filePrio] : r.files.map(() => 1)
     for (const [k, v] of Object.entries(map || {})) {
       const i = Number(k)
@@ -940,7 +941,7 @@ export class Engine extends EventEmitter {
   fileForStream (id, index) {
     const r = this.rec(id)
     const meta = r.files[index]
-    if (!meta) throw new HttpError(404, 'File not found')
+    if (!meta) throw new HttpError(404, 'File not found', 'fileNotFound')
     const lf = r.t?.ready ? r.t.files[index] : null
     const diskPath = path.resolve(r.path, meta.path)
     return { rec: r, meta, live: lf, diskPath: inside(path.resolve(r.path), diskPath) ? diskPath : null }

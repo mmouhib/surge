@@ -29,8 +29,8 @@
       <div v-if="ui.dragging" class="drop-overlay">
         <div class="drop-card glass">
           <div class="drop-icon"><UploadCloud :size="34" /></div>
-          <h3>Drop to add torrent</h3>
-          <p>Release a <b>.torrent</b> file or a magnet link anywhere</p>
+          <h3>{{ $t('drop.title') }}</h3>
+          <p>{{ $t('drop.hint') }}</p>
         </div>
       </div>
     </Transition>
@@ -44,6 +44,7 @@ import { UploadCloud } from 'lucide-vue-next'
 import { useUi } from './stores/ui'
 import { useEngine } from './stores/engine'
 import { isMagnetLike } from './utils/format'
+import { t } from './i18n'
 import AppSidebar from './components/AppSidebar.vue'
 import AppHeader from './components/AppHeader.vue'
 import StatusBar from './components/StatusBar.vue'
@@ -76,7 +77,7 @@ const onDrop = e => {
   const files = [...(e.dataTransfer?.files || [])].filter(f => /\.torrent$/i.test(f.name))
   const text = e.dataTransfer?.getData('text/uri-list') || e.dataTransfer?.getData('text/plain') || ''
   if (files.length || isMagnetLike(text.trim().split(/\s+/)[0])) ui.openAdd({ text: files.length ? '' : text, files })
-  else ui.toast('error', 'Not a torrent', 'Drop a .torrent file or a magnet link.')
+  else ui.toast('error', t('drop.badTitle'), t('drop.badMsg'))
 }
 
 const isTyping = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName) || e.target?.isContentEditable
@@ -127,10 +128,10 @@ onBeforeUnmount(() => {
 <style scoped>
 .shell { display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); height: calc(100vh - var(--tb)); height: calc(100dvh - var(--tb)); }
 .main { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
-.content { position: relative; min-height: 0; overflow: auto; padding: 4px 28px 24px; transition: padding-right .35s var(--ease); scroll-behavior: smooth; }
+.content { position: relative; min-height: 0; overflow: auto; padding: 4px 28px 24px; transition: padding-inline-end .35s var(--ease); scroll-behavior: smooth; }
 .scrim { display: none; }
 
-@media (min-width: 1360px) { .shell.drawer-open .content { padding-right: 636px; } }
+@media (min-width: 1360px) { .shell.drawer-open .content { padding-inline-end: 636px; } }
 
 @media (max-width: 980px) {
   .shell { grid-template-columns: minmax(0, 1fr); }

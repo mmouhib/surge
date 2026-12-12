@@ -1,29 +1,29 @@
 <template>
-  <BaseModal title="Add torrent" subtitle="Paste magnet links or drop .torrent files" width="660px" @close="ui.modals.add = false">
+  <BaseModal :title="$t('header.add')" :subtitle="$t('add.subtitle')" width="660px" @close="ui.modals.add = false">
     <div class="form" @drop.prevent="onDrop" @dragover.prevent>
       <div class="src">
         <div class="ta">
           <Link2 :size="16" class="ic" />
           <textarea
             ref="area" v-model="text" class="textarea" rows="3" spellcheck="false"
-            placeholder="magnet:?xt=urn:btih:…   (one per line — also info hashes and .torrent URLs)"
+            :placeholder="$t('add.placeholder')"
           />
         </div>
         <button class="drop" type="button" @click="fileInput.click()">
           <FileUp :size="20" />
-          <span><b>Browse</b> or drop .torrent files</span>
+          <span class="dropt">{{ $t('add.drop') }}</span>
         </button>
         <input ref="fileInput" type="file" accept=".torrent,application/x-bittorrent" multiple hidden @change="addFiles($event.target.files); $event.target.value = ''">
       </div>
 
       <div v-if="files.length || invalid.length" class="chips">
         <span v-for="(f, i) in files" :key="f.name + i" class="chip file"><FileUp :size="12" />{{ f.name }}<button aria-label="Remove" @click="removeFile(i)"><X :size="12" /></button></span>
-        <span v-if="invalid.length" class="chip bad" :title="invalid.join('\n')"><TriangleAlert :size="12" />{{ invalid.length }} unrecognized line{{ invalid.length > 1 ? 's' : '' }} will be ignored</span>
+        <span v-if="invalid.length" class="chip bad" :title="invalid.join('\n')"><TriangleAlert :size="12" />{{ $t('add.unrecognized', { n: invalid.length }) }}</span>
       </div>
 
       <!-- preview of a single source -->
       <Transition name="swap" mode="out-in">
-        <div v-if="previewing" key="l" class="pv loading"><Loader :size="16" class="spin" />Reading torrent…</div>
+        <div v-if="previewing" key="l" class="pv loading"><Loader :size="16" class="spin" />{{ $t('add.reading') }}</div>
         <div v-else-if="previewError" key="e" class="pv err"><TriangleAlert :size="16" />{{ previewError }}</div>
         <div v-else-if="preview" key="p" class="pv card">
           <div class="ph">
@@ -31,17 +31,17 @@
             <div class="pn">
               <b class="truncate" :title="preview.name">{{ preview.name }}</b>
               <span class="faint">
-                <template v-if="preview.hasMetadata">{{ preview.files.length }} file{{ preview.files.length === 1 ? '' : 's' }} · {{ bytes(preview.size) }}</template>
-                <template v-else>Magnet link — the file list loads after adding</template>
-                <template v-if="preview.private"> · private</template>
+                <template v-if="preview.hasMetadata">{{ $t('add.files', { n: preview.files.length, size: bytes(preview.size) }) }}</template>
+                <template v-else>{{ $t('add.magnetNote') }}</template>
+                <template v-if="preview.private"> · {{ $t('add.private') }}</template>
               </span>
             </div>
           </div>
-          <div v-if="preview.exists" class="dup"><TriangleAlert :size="14" />This torrent is already in your list.</div>
+          <div v-if="preview.exists" class="dup"><TriangleAlert :size="14" />{{ $t('add.exists') }}</div>
           <div v-if="hasFileChoice" class="fl">
             <div class="fh">
               <button class="cb" :class="{ on: allOn, mixed: !allOn && selectedCount }" @click="toggleAll" />
-              <span>{{ selectedCount }} of {{ preview.files.length }} files · {{ bytes(selectedSize) }}</span>
+              <span>{{ $t('add.selFiles', { n: selectedCount, total: preview.files.length, size: bytes(selectedSize) }) }}</span>
             </div>
             <div class="fscroll">
               <label v-for="(f, i) in preview.files" :key="i" class="fi" :class="{ off: !prio[i] }">
@@ -56,36 +56,36 @@
 
       <div class="opts">
         <label class="field span2">
-          Save to
+          {{ $t('add.saveTo') }}
           <div class="pathrow">
             <input class="input mono" :value="savePath || defaultPath" readonly @click="picking = true">
-            <button class="btn" type="button" @click="picking = true"><FolderOpen />Browse</button>
-            <button v-if="savePath" class="btn btn-ghost btn-icon" title="Use default" @click="savePath = ''"><X /></button>
+            <button class="btn" type="button" @click="picking = true"><FolderOpen />{{ $t('common.browse') }}</button>
+            <button v-if="savePath" class="btn btn-ghost btn-icon" :title="$t('add.useDefault')" @click="savePath = ''"><X /></button>
           </div>
         </label>
         <label class="field">
-          Category
+          {{ $t('common.category') }}
           <select v-model="category" class="select">
-            <option value="">None</option>
-            <option v-for="c in engine.categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+            <option value="">{{ $t('common.none') }}</option>
+            <option v-for="c in engine.categories" :key="c.id" :value="c.id">{{ $cat(c) }}</option>
           </select>
         </label>
         <div class="switches">
-          <label class="sw"><BaseSwitch v-model="paused" />Start paused</label>
-          <label class="sw"><BaseSwitch v-model="sequential" />Sequential</label>
+          <label class="sw"><BaseSwitch v-model="paused" />{{ $t('add.paused') }}</label>
+          <label class="sw"><BaseSwitch v-model="sequential" />{{ $t('add.sequential') }}</label>
         </div>
       </div>
     </div>
 
     <template #footer>
-      <span class="hint" style="margin-right: auto">{{ total ? `${total} torrent${total > 1 ? 's' : ''} ready` : 'Nothing to add yet' }}</span>
-      <button class="btn" @click="ui.modals.add = false">Cancel</button>
+      <span class="hint" style="margin-inline-end: auto">{{ total ? $t('add.ready', { n: total }) : $t('add.nothing') }}</span>
+      <button class="btn" @click="ui.modals.add = false">{{ $t('common.cancel') }}</button>
       <button class="btn btn-primary" :disabled="!total || busy || (preview?.exists && single)" @click="submit">
-        <Loader v-if="busy" class="spin" /><Plus v-else :stroke-width="2.6" />{{ busy ? 'Adding…' : total > 1 ? `Add ${total} torrents` : 'Add torrent' }}
+        <Loader v-if="busy" class="spin" /><Plus v-else :stroke-width="2.6" />{{ busy ? $t('add.adding') : total > 1 ? $t('add.addMany', { n: total }) : $t('header.add') }}
       </button>
     </template>
 
-    <FolderPicker v-if="picking" :start="savePath || defaultPath" title="Save downloads to…" @close="picking = false" @pick="p => { savePath = p; picking = false }" />
+    <FolderPicker v-if="picking" :start="savePath || defaultPath" :title="$t('add.pickTitle')" @close="picking = false" @pick="p => { savePath = p; picking = false }" />
   </BaseModal>
 </template>
 
@@ -96,6 +96,7 @@ import { useUi } from '../stores/ui'
 import { useEngine } from '../stores/engine'
 import { api } from '../api'
 import { bytes, isSourceLike } from '../utils/format'
+import { t, errText } from '../i18n'
 import BaseModal from './BaseModal.vue'
 import BaseSwitch from './BaseSwitch.vue'
 import FolderPicker from './FolderPicker.vue'
@@ -151,7 +152,7 @@ const hasFileChoice = computed(() => preview.value?.files?.length > 1)
 
 function addFiles (list) {
   const ok = [...list].filter(f => /\.torrent$/i.test(f.name))
-  if (ok.length < list.length) ui.toast('error', 'Only .torrent files are supported')
+  if (ok.length < list.length) ui.toast('error', t('add.onlyTorrent'))
   files.value = [...files.value, ...ok]
 }
 const removeFile = i => { files.value = files.value.filter((_, j) => j !== i) }
@@ -161,17 +162,17 @@ async function submit () {
   busy.value = true
   const common = { path: savePath.value || undefined, category: category.value, paused: paused.value, sequential: sequential.value }
   const filePrio = single.value && hasFileChoice.value && !allOn.value ? [...prio.value] : undefined
-  if (filePrio && !filePrio.some(Boolean)) { busy.value = false; return ui.toast('error', 'Select at least one file') }
+  if (filePrio && !filePrio.some(Boolean)) { busy.value = false; return ui.toast('error', t('add.selectOne')) }
   const errors = []
   try {
     if (validLines.value.length) {
-      try { await api.add({ sources: validLines.value, ...common, filePrio }) } catch (e) { (e.data?.errors || [{ error: e.message }]).forEach(x => errors.push(x.error)) }
+      try { await api.add({ sources: validLines.value, ...common, filePrio }) } catch (e) { (e.data?.errors || [e]).forEach(x => errors.push(errText(x))) }
     }
     for (const f of files.value) {
-      try { await api.upload(f, { ...common, filePrio }) } catch (e) { errors.push(`${f.name}: ${e.message}`) }
+      try { await api.upload(f, { ...common, filePrio }) } catch (e) { errors.push(`${f.name}: ${errText(e)}`) }
     }
   } finally { busy.value = false }
-  if (errors.length) errors.forEach(m => ui.toast('error', 'Could not add torrent', m))
+  if (errors.length) errors.forEach(m => ui.toast('error', t('add.couldNot'), m))
   if (errors.length < total.value) ui.modals.add = false
 }
 
@@ -188,13 +189,13 @@ const onDrop = e => { if (e.dataTransfer?.files?.length) { e.stopPropagation(); 
 .form { display: grid; gap: 14px; }
 .src { display: grid; gap: 10px; }
 .ta { position: relative; }
-.ta .ic { position: absolute; left: 12px; top: 13px; color: var(--text-3); pointer-events: none; }
-.ta textarea { padding-left: 36px; font-family: var(--mono); font-size: 12.5px; min-height: 84px; }
+.ta .ic { position: absolute; inset-inline-start: 12px; top: 13px; color: var(--text-3); pointer-events: none; }
+.ta textarea { padding-inline-start: 36px; font-family: var(--mono); font-size: 12.5px; min-height: 84px; }
 .drop { display: flex; align-items: center; justify-content: center; gap: 12px; height: 58px; border-radius: var(--r-md); border: 1.5px dashed var(--border-2); background: transparent; color: var(--text-2); transition: all .2s; font-size: 13px; }
 .drop:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--text); }
-.drop b { color: var(--accent); }
+.drop .dropt { font-weight: 600; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip.file { padding-right: 4px; color: var(--text); }
+.chip.file { padding-inline-end: 4px; color: var(--text); }
 .chip button { display: grid; place-items: center; border: 0; background: var(--surface-3); width: 16px; height: 16px; border-radius: 50%; color: var(--text-2); padding: 0; }
 .chip button:hover { background: var(--err); color: #fff; }
 .chip.bad { color: var(--warn); }

@@ -1,14 +1,14 @@
 <template>
   <div class="files">
-    <div v-if="!detail" class="state">Loading files…</div>
-    <div v-else-if="!files.length" class="state">Waiting for metadata — file list will appear once peers provide it.</div>
+    <div v-if="!detail" class="state">{{ $t('files.loading') }}</div>
+    <div v-else-if="!files.length" class="state">{{ $t('files.waiting') }}</div>
     <template v-else>
       <div class="top">
-        <label class="find"><Search :size="14" /><input v-model="filter" placeholder="Filter files…" /></label>
-        <button class="btn btn-sm" @click="setAll(1)">Select all</button>
-        <button class="btn btn-sm" @click="setAll(0)">None</button>
+        <label class="find"><Search :size="14" /><input v-model="filter" :placeholder="$t('files.filter')" /></label>
+        <button class="btn btn-sm" @click="setAll(1)">{{ $t('list.selectAll') }}</button>
+        <button class="btn btn-sm" @click="setAll(0)">{{ $t('common.none') }}</button>
       </div>
-      <div class="sum">{{ summary.n }} of {{ summary.total }} files selected · {{ bytes(summary.size) }}</div>
+      <div class="sum">{{ $t('files.summary', { n: summary.n, total: summary.total, size: bytes(summary.size) }) }}</div>
 
       <div class="tree">
         <div v-for="r in rows" :key="r.key" class="fr" :class="[r.type, { skipped: r.type === 'file' && r.f.priority === 0 }]" :style="{ '--d': r.depth }">
@@ -32,10 +32,10 @@
             <span class="pc tabular">{{ pct(r.f.progress) }}</span>
             <span class="pr">
               <select class="prio" :class="'p' + r.f.priority" :value="r.f.priority" @change="setPrio([r.f.index], Number($event.target.value))">
-                <option :value="0">Skip</option><option :value="1">Normal</option><option :value="2">High</option>
+                <option :value="0">{{ $t('prio.skip') }}</option><option :value="1">{{ $t('prio.normal') }}</option><option :value="2">{{ $t('prio.high') }}</option>
               </select>
-              <button v-if="canStream(r.f)" class="mini" title="Play / preview" @click="play(r.f)"><Play :size="13" fill="currentColor" /></button>
-              <a v-if="r.f.progress >= 1" class="mini" title="Download this file" :href="api.streamUrl(t.id, r.f.index, true)" download><Download :size="13" /></a>
+              <button v-if="canStream(r.f)" class="mini" :title="$t('files.play')" @click="play(r.f)"><Play :size="13" fill="currentColor" /></button>
+              <a v-if="r.f.progress >= 1" class="mini" :title="$t('files.download')" :href="api.streamUrl(t.id, r.f.index, true)" download><Download :size="13" /></a>
             </span>
           </template>
         </div>
@@ -144,11 +144,13 @@ const play = f => { ui.media = { id: props.t.id, idx: f.index, name: f.name, len
 .find input { flex: 1; min-width: 0; border: 0; background: none; outline: 0; font-size: 13px; color: var(--text); }
 .sum { font-size: 12px; color: var(--text-3); margin-bottom: 8px; }
 .tree { display: grid; }
-.fr { display: grid; grid-template-columns: 18px 18px 18px minmax(0, 1fr) 64px 56px 40px 108px; align-items: center; gap: 8px; padding: 5px 6px 5px calc(6px + var(--d) * 18px); border-radius: var(--r-sm); font-size: 13px; }
+.fr { display: grid; grid-template-columns: 18px 18px 18px minmax(0, 1fr) 64px 56px 40px 108px; align-items: center; gap: 8px; padding-block: 5px; padding-inline: calc(6px + var(--d) * 18px) 6px; border-radius: var(--r-sm); font-size: 13px; }
 .fr:hover { background: var(--surface-2); }
 .fr.skipped { opacity: .5; }
 .chev { display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; background: none; color: var(--text-3); transition: transform .15s; }
 .chev.open { transform: rotate(90deg); }
+:root[dir='rtl'] .chev svg { transform: scaleX(-1); }
+:root[dir='rtl'] .chev.open { transform: rotate(-90deg); }
 .cb { width: 17px; height: 17px; padding: 0; border-radius: 5px; border: 1.5px solid var(--border-2); background: transparent; position: relative; transition: all .15s; }
 .cb.on { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; }
 .cb.on::after { content: ''; position: absolute; left: 4.5px; top: 1.5px; width: 4px; height: 8px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
@@ -156,11 +158,11 @@ const play = f => { ui.media = { id: props.t.id, idx: f.index, name: f.name, len
 .fi { color: var(--text-3); } .dir-i { color: var(--accent); }
 .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; cursor: default; }
 .dir .nm { font-weight: 620; cursor: pointer; }
-.sz { color: var(--text-3); font-size: 12px; text-align: right; }
+.sz { color: var(--text-3); font-size: 12px; text-align: end; }
 .pb { height: 5px; border-radius: 9px; background: var(--track); overflow: hidden; }
 .pb i { display: block; height: 100%; border-radius: 9px; background: var(--down); transition: width .6s var(--ease); }
 .pb.done i { background: var(--ok); }
-.pc { font-size: 12px; color: var(--text-2); text-align: right; }
+.pc { font-size: 12px; color: var(--text-2); text-align: end; }
 .pr { display: flex; align-items: center; gap: 4px; justify-content: flex-end; }
 .prio { height: 24px; padding: 0 6px; font-size: 12px; font-weight: 600; border-radius: 7px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); cursor: pointer; width: 78px; }
 .prio.p2 { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }

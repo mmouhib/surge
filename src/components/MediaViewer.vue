@@ -1,5 +1,5 @@
 <template>
-  <BaseModal :title="m.name" :subtitle="`${bytes(m.length)} · streamed straight from the swarm`" width="980px" @close="ui.media = null">
+  <BaseModal :title="m.name" :subtitle="$t('media.subtitle', { size: bytes(m.length) })" width="980px" @close="ui.media = null">
     <div class="stage">
       <video v-if="kind === 'video'" :src="src" controls autoplay playsinline @error="failed = true" />
       <div v-else-if="kind === 'audio'" class="audio">
@@ -7,16 +7,16 @@
         <audio :src="src" controls autoplay @error="failed = true" />
       </div>
       <img v-else-if="kind === 'image'" :src="src" :alt="m.name" @error="failed = true">
-      <div v-else class="nope">No inline preview for this file type.</div>
+      <div v-else class="nope">{{ $t('media.none') }}</div>
       <div v-if="failed" class="fail">
         <TriangleAlert :size="18" />
-        <span>Your browser can't play this format directly (common for .mkv / HEVC). Download the file to open it in a media player.</span>
+        <span>{{ $t('media.fail') }}</span>
       </div>
     </div>
     <template #footer>
-      <span class="hint" style="margin-right: auto">Playback begins as soon as the first pieces arrive. Seeking prioritizes the pieces you jump to.</span>
-      <a class="btn" :href="api.streamUrl(m.id, m.idx, true)" download><Download />Download file</a>
-      <button class="btn btn-primary" @click="ui.media = null">Close</button>
+      <span class="hint" style="margin-inline-end: auto">{{ $t('media.hint') }}</span>
+      <a class="btn" :href="api.streamUrl(m.id, m.idx, true)" download><Download />{{ $t('media.download') }}</a>
+      <button class="btn btn-primary" @click="ui.media = null">{{ $t('common.close') }}</button>
     </template>
   </BaseModal>
 </template>

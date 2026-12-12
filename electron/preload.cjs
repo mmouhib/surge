@@ -5,5 +5,6 @@ const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('surgeDesktop', {
   platform: process.platform,
-  setTheme: theme => ipcRenderer.send('surge:theme', theme === 'light' ? 'light' : 'dark')
+  setTheme: theme => ipcRenderer.send('surge:theme', theme === 'light' ? 'light' : 'dark'),
+  setLocale: code => ipcRenderer.send('surge:locale', String(code).slice(0, 5))
 })

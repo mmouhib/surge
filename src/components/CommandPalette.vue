@@ -1,10 +1,10 @@
 <template>
   <Teleport to="body">
     <div class="backdrop" @mousedown.self="close">
-      <div class="pal glass" role="dialog" aria-label="Command palette">
+      <div class="pal glass" role="dialog" :aria-label="$t('header.palette')">
         <div class="in">
           <Search :size="18" />
-          <input ref="input" v-model="q" placeholder="Search torrents or type a command…" spellcheck="false" @keydown="onKey">
+          <input ref="input" v-model="q" :placeholder="$t('pal.placeholder')" spellcheck="false" @keydown="onKey">
           <span class="kbd">Esc</span>
         </div>
         <div ref="listEl" class="list">
@@ -18,9 +18,9 @@
               <CornerDownLeft v-if="r.n === idx" :size="14" class="enter" />
             </button>
           </template>
-          <div v-if="!results.length" class="empty">No results for “{{ q }}”</div>
+          <div v-if="!results.length" class="empty">{{ $t('pal.noResults', { q }) }}</div>
         </div>
-        <div class="foot"><span><span class="kbd">↑</span><span class="kbd">↓</span> navigate</span><span><span class="kbd">↵</span> select</span></div>
+        <div class="foot"><span><span class="kbd">↑</span><span class="kbd">↓</span> {{ $t('pal.navigate') }}</span><span><span class="kbd">↵</span> {{ $t('pal.select') }}</span></div>
       </div>
     </div>
   </Teleport>
@@ -29,10 +29,11 @@
 <script setup>
 import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Search, Plus, FilePlus2, ChartNoAxesCombined, Settings, Layers, Palette, Pause, Play, Turtle, LayoutDashboard, Sun, Moon, CornerDownLeft } from 'lucide-vue-next'
+import { Search, Plus, FilePlus2, ChartNoAxesCombined, Settings, Layers, Palette, Pause, Play, Turtle, Globe, LayoutDashboard, Sun, Moon, CornerDownLeft } from 'lucide-vue-next'
 import { useUi } from '../stores/ui'
 import { useEngine, FILTERS } from '../stores/engine'
-import { icons, STATUS } from '../utils/icons'
+import { t, LOCALES, locale, setLocale } from '../i18n'
+import { icons, STATUS, statusLabel } from '../utils/icons'
 import { pct } from '../utils/format'
 
 const ui = useUi()
@@ -48,18 +49,19 @@ const close = () => { ui.modals.palette = false }
 const run = fn => () => { close(); fn() }
 
 const actions = computed(() => [
-  { g: 'Actions', t: 'Add torrent', i: Plus, k: 'Ctrl O', f: run(() => ui.openAdd()) },
-  { g: 'Actions', t: 'Create torrent from a file or folder', i: FilePlus2, f: run(() => { ui.modals.create = true }) },
-  { g: 'Actions', t: 'Pause all torrents', i: Pause, f: run(() => engine.pauseAll()) },
-  { g: 'Actions', t: 'Resume all torrents', i: Play, f: run(() => engine.resumeAll()) },
-  { g: 'Actions', t: `${engine.settings?.altSpeedActive ? 'Disable' : 'Enable'} turtle mode (alternative speed limits)`, i: Turtle, f: run(() => engine.toggleAltSpeed()) },
-  { g: 'Go to', t: 'Torrents', i: Layers, f: run(() => router.push('/')) },
-  { g: 'Go to', t: 'Statistics', i: ChartNoAxesCombined, f: run(() => router.push('/stats')) },
-  { g: 'Go to', t: 'Settings', i: Settings, f: run(() => router.push('/settings')) },
-  ...FILTERS.map(f => ({ g: 'Filter', t: `Show ${f.label.toLowerCase()}`, i: icons[f.icon], f: run(() => { ui.filter = f.id; ui.category = null; router.push('/') }) })),
-  { g: 'Appearance', t: 'Cycle theme (dark · light · system)', i: ui.theme === 'light' ? Sun : Moon, f: run(() => ui.cycleTheme()) },
-  { g: 'Appearance', t: `${ui.showOverview ? 'Hide' : 'Show'} overview band`, i: LayoutDashboard, f: run(() => { ui.showOverview = !ui.showOverview }) },
-  ...['violet', 'blue', 'emerald', 'rose', 'amber'].map(a => ({ g: 'Appearance', t: `Accent: ${a}`, i: Palette, f: run(() => { ui.accent = a }) }))
+  { g: t('pal.gActions'), t: t('header.add'), i: Plus, k: 'Ctrl O', f: run(() => ui.openAdd()) },
+  { g: t('pal.gActions'), t: t('pal.create'), i: FilePlus2, f: run(() => { ui.modals.create = true }) },
+  { g: t('pal.gActions'), t: t('pal.pauseAll'), i: Pause, f: run(() => engine.pauseAll()) },
+  { g: t('pal.gActions'), t: t('pal.resumeAll'), i: Play, f: run(() => engine.resumeAll()) },
+  { g: t('pal.gActions'), t: engine.settings?.altSpeedActive ? t('pal.turtleOff') : t('pal.turtleOn'), i: Turtle, f: run(() => engine.toggleAltSpeed()) },
+  { g: t('pal.gGoTo'), t: t('nav.torrents'), i: Layers, f: run(() => router.push('/')) },
+  { g: t('pal.gGoTo'), t: t('nav.statistics'), i: ChartNoAxesCombined, f: run(() => router.push('/stats')) },
+  { g: t('pal.gGoTo'), t: t('nav.settings'), i: Settings, f: run(() => router.push('/settings')) },
+  ...FILTERS.map(f => ({ g: t('pal.gFilter'), t: t('pal.showFilter', { name: t(f.labelKey) }), i: icons[f.icon], f: run(() => { ui.filter = f.id; ui.category = null; router.push('/') }) })),
+  { g: t('pal.gAppearance'), t: t('pal.cycleTheme'), i: ui.theme === 'light' ? Sun : Moon, f: run(() => ui.cycleTheme()) },
+  { g: t('pal.gAppearance'), t: ui.showOverview ? t('pal.hideOverview') : t('pal.showOverview'), i: LayoutDashboard, f: run(() => { ui.showOverview = !ui.showOverview }) },
+  ...['violet', 'blue', 'emerald', 'rose', 'amber'].map(a => ({ g: t('pal.gAppearance'), t: t('pal.accent', { name: t(`accent.${a}`) }), i: Palette, f: run(() => { ui.accent = a }) })),
+  ...LOCALES.filter(l => l.code !== locale.value).map(l => ({ g: t('pal.gLanguage'), t: t('pal.language', { name: l.name }), i: Globe, f: run(() => setLocale(l.code)) }))
 ])
 
 const results = computed(() => {
@@ -67,7 +69,7 @@ const results = computed(() => {
   const match = s => words.every(w => s.toLowerCase().includes(w))
   const acts = actions.value.filter(a => match(a.t + ' ' + a.g))
   const tor = words.length
-    ? engine.torrents.filter(t => match(t.name)).slice(0, 8).map(t => ({ g: 'Torrents', t: t.name, i: STATUS[t.status]?.icon || Search, meta: `${STATUS[t.status]?.label} · ${pct(t.progress)}`, f: run(() => { router.push('/'); ui.selection = [t.id]; ui.openDrawer(t.id, 'overview') }) }))
+    ? engine.torrents.filter(x => match(x.name)).slice(0, 8).map(x => ({ g: t('pal.gTorrents'), t: x.name, i: STATUS[x.status]?.icon || Search, meta: `${statusLabel(x.status)} · ${pct(x.progress)}`, f: run(() => { router.push('/'); ui.selection = [x.id]; ui.openDrawer(x.id, 'overview') }) }))
     : []
   return [...tor, ...acts].slice(0, 30)
 })
@@ -99,7 +101,7 @@ onMounted(() => input.value?.focus())
 .in input { flex: 1; border: 0; background: none; outline: 0; font-size: 16px; color: var(--text); }
 .list { overflow: auto; padding: 6px; min-height: 0; }
 .grp { padding: 10px 12px 5px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .09em; color: var(--text-3); font-weight: 700; }
-.it { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 12px; border: 0; background: none; border-radius: var(--r-md); text-align: left; font-size: 13.5px; font-weight: 520; }
+.it { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 12px; border: 0; background: none; border-radius: var(--r-md); text-align: start; font-size: 13.5px; font-weight: 520; }
 .it.on { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .ic { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--surface-2); color: var(--text-2); flex: none; }
 .it.on .ic { background: var(--accent); color: #fff; }

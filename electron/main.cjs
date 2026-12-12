@@ -7,6 +7,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const { pathToFileURL } = require('node:url')
 
+const STRINGS = require('./strings.cjs')
 const ROOT = path.join(__dirname, '..')
 const ICON = path.join(__dirname, 'icon.png')
 const DATA_DIR = process.env.SURGE_DATA || path.join(os.homedir(), '.surge')
@@ -25,6 +26,13 @@ let tray = null
 let quitting = false
 let shuttingDown = false
 let trayNoticeShown = false
+let rebuildTray = () => {}
+
+// language last chosen in the UI (the renderer reports it); drives the tray menu and notifications
+const localeFile = () => path.join(DATA_DIR, 'locale.txt')
+let lang = 'en'
+try { lang = fs.readFileSync(localeFile(), 'utf8').trim() } catch { /* first run */ }
+const L = () => STRINGS[lang] || STRINGS.en
 
 app.setAppUserModelId('app.surge.torrent')
 
@@ -82,7 +90,7 @@ async function addTargets (list) {
     try {
       await surge.engine.add(/^magnet:/i.test(t) ? t : fs.readFileSync(t))
     } catch (e) {
-      notify('Could not add torrent', e.message)
+      notify(L().addFail, e.message)
     }
   }
 }
@@ -158,7 +166,7 @@ function createWindow () {
     win.hide()
     if (!trayNoticeShown) {
       trayNoticeShown = true
-      notify('Surge is still running', 'Downloads continue in the background. Use the tray icon to reopen or quit.')
+      notify(L().trayTitle, L().trayBody)
     }
   })
   win.on('closed', () => { win = null })
@@ -176,17 +184,19 @@ function createTray () {
   tray.on('click', showWindow)
   const rebuild = () => {
     const s = surge.engine.settings
+    const l = L()
     tray.setContextMenu(Menu.buildFromTemplate([
-      { label: 'Show Surge', click: showWindow },
+      { label: l.show, click: showWindow },
       { type: 'separator' },
-      { label: 'Pause all', click: () => { for (const r of surge.engine.records.values()) if (!r.paused) surge.engine.pause(r.id) } },
-      { label: 'Resume all', click: () => { for (const r of surge.engine.records.values()) if (r.paused) surge.engine.resume(r.id) } },
-      { label: 'Turtle mode (alternative speed limits)', type: 'checkbox', checked: !!s.altSpeedActive, click: i => surge.engine.updateSettings({ altSpeedActive: i.checked }) },
+      { label: l.pauseAll, click: () => { for (const r of surge.engine.records.values()) if (!r.paused) surge.engine.pause(r.id) } },
+      { label: l.resumeAll, click: () => { for (const r of surge.engine.records.values()) if (r.paused) surge.engine.resume(r.id) } },
+      { label: l.turtle, type: 'checkbox', checked: !!s.altSpeedActive, click: i => surge.engine.updateSettings({ altSpeedActive: i.checked }) },
       { type: 'separator' },
-      { label: 'Quit Surge', click: () => app.quit() }
+      { label: l.quit, click: () => app.quit() }
     ]))
   }
   rebuild()
+  rebuildTray = rebuild
   setInterval(() => {
     if (!tray || tray.isDestroyed()) return
     const g = surge.engine.snapshot().global
@@ -234,6 +244,13 @@ async function boot () {
     app.exit(1)
     return
   }
+
+  ipcMain.on('surge:locale', (_e, code) => {
+    if (!STRINGS[code] || code === lang) return
+    lang = code
+    try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(localeFile(), code) } catch { /* not critical */ }
+    if (tray && !tray.isDestroyed()) rebuildTray()
+  })
 
   ipcMain.on('surge:theme', (_e, theme) => {
     const t = THEMES[theme] || THEMES.dark

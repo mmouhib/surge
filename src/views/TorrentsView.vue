@@ -4,35 +4,35 @@
 
     <div v-if="!emptyAll" class="toolbar">
       <template v-if="!ui.selection.length">
-        <button class="check" :class="{ on: allSelected }" title="Select all" @click="toggleAll" />
-        <button v-if="!ui.showOverview" class="btn btn-ghost btn-sm" @click="ui.showOverview = true"><LayoutDashboard />Overview</button>
+        <button class="check" :class="{ on: allSelected }" :title="$t('list.selectAll')" @click="toggleAll" />
+        <button v-if="!ui.showOverview" class="btn btn-ghost btn-sm" @click="ui.showOverview = true"><LayoutDashboard />{{ $t('list.overview') }}</button>
         <div class="grow" />
         <div class="sort">
-          <select v-model="ui.sort.key" class="select input-sm" aria-label="Sort by">
-            <option v-for="s in SORTS" :key="s.k" :value="s.k">{{ s.l }}</option>
+          <select v-model="ui.sort.key" class="select input-sm" :aria-label="$t('list.sortBy')">
+            <option v-for="s in SORTS" :key="s" :value="s">{{ $t('sort.' + s) }}</option>
           </select>
-          <button class="btn btn-sm btn-icon" :title="ui.sort.dir === 'asc' ? 'Ascending' : 'Descending'" @click="ui.sort.dir = ui.sort.dir === 'asc' ? 'desc' : 'asc'">
+          <button class="btn btn-sm btn-icon" :title="ui.sort.dir === 'asc' ? $t('list.asc') : $t('list.desc')" @click="ui.sort.dir = ui.sort.dir === 'asc' ? 'desc' : 'asc'">
             <component :is="ui.sort.dir === 'asc' ? ArrowUpAZ : ArrowDownAZ" />
           </button>
-          <button class="btn btn-sm btn-icon" :title="ui.density === 'compact' ? 'Comfortable rows' : 'Compact rows'" @click="ui.density = ui.density === 'compact' ? 'comfortable' : 'compact'">
+          <button class="btn btn-sm btn-icon" :title="ui.density === 'compact' ? $t('list.comfortable') : $t('list.compact')" @click="ui.density = ui.density === 'compact' ? 'comfortable' : 'compact'">
             <component :is="ui.density === 'compact' ? Rows2 : Rows3" />
           </button>
         </div>
       </template>
       <template v-else>
-        <button class="check on" title="Clear selection" @click="ui.selection = []"><X :size="13" :stroke-width="3" /></button>
-        <b class="selcount">{{ ui.selection.length }} selected</b>
-        <button v-if="bulkCanResume" class="btn btn-sm" @click="engine.resume(ui.selection)"><Play />Resume</button>
-        <button v-if="bulkCanPause" class="btn btn-sm" @click="engine.pause(ui.selection)"><Pause />Pause</button>
+        <button class="check on" :title="$t('list.clearSelection')" @click="ui.selection = []"><X :size="13" :stroke-width="3" /></button>
+        <b class="selcount">{{ $t('list.selected', { n: ui.selection.length }) }}</b>
+        <button v-if="bulkCanResume" class="btn btn-sm" @click="engine.resume(ui.selection)"><Play />{{ $t('common.resume') }}</button>
+        <button v-if="bulkCanPause" class="btn btn-sm" @click="engine.pause(ui.selection)"><Pause />{{ $t('common.pause') }}</button>
         <div class="catwrap" @click.stop>
-          <button class="btn btn-sm" @click="catMenu = !catMenu"><Tag />Category<ChevronDown :size="14" /></button>
+          <button class="btn btn-sm" @click="catMenu = !catMenu"><Tag />{{ $t('common.category') }}<ChevronDown :size="14" /></button>
           <div v-if="catMenu" class="catmenu glass" @mouseleave="catMenu = false">
-            <button @click="engine.setCategory(ui.selection, ''); catMenu = false">None</button>
-            <button v-for="c in engine.categories" :key="c.id" @click="engine.setCategory(ui.selection, c.id); catMenu = false"><i :style="{ background: c.color }" />{{ c.name }}</button>
+            <button @click="engine.setCategory(ui.selection, ''); catMenu = false">{{ $t('common.none') }}</button>
+            <button v-for="c in engine.categories" :key="c.id" @click="engine.setCategory(ui.selection, c.id); catMenu = false"><i :style="{ background: c.color }" />{{ $cat(c) }}</button>
           </div>
         </div>
         <div class="grow" />
-        <button class="btn btn-sm btn-danger" @click="ui.removeIds = [...ui.selection]"><Trash2 />Remove</button>
+        <button class="btn btn-sm btn-danger" @click="ui.removeIds = [...ui.selection]"><Trash2 />{{ $t('common.remove') }}</button>
       </template>
     </div>
 
@@ -48,24 +48,24 @@
     <!-- first run -->
     <div v-if="emptyAll" class="hero">
       <div class="orb"><div class="orb-in"><Magnet :size="44" :stroke-width="1.8" /></div></div>
-      <h2>Nothing downloading yet</h2>
-      <p>Paste a magnet link anywhere, drop a <b>.torrent</b> file onto this window, or add one below. Surge handles queueing, per-file priorities and streaming for you.</p>
+      <h2>{{ $t('hero.title') }}</h2>
+      <p>{{ $t('hero.text') }}</p>
       <div class="cta">
-        <button class="btn btn-primary" @click="ui.openAdd()"><Plus :stroke-width="2.6" />Add torrent</button>
-        <button class="btn" @click="ui.modals.create = true"><FilePlus2 />Create torrent</button>
+        <button class="btn btn-primary" @click="ui.openAdd()"><Plus :stroke-width="2.6" />{{ $t('header.add') }}</button>
+        <button class="btn" @click="ui.modals.create = true"><FilePlus2 />{{ $t('hero.create') }}</button>
       </div>
       <div class="tips">
-        <div><span class="kbd">Ctrl</span><span class="kbd">V</span><em>Paste a magnet link</em></div>
-        <div><span class="kbd">/</span><em>Search</em></div>
-        <div><span class="kbd">Ctrl</span><span class="kbd">K</span><em>Command palette</em></div>
+        <div><span class="kbd">Ctrl</span><span class="kbd">V</span><em>{{ $t('hero.tipPaste') }}</em></div>
+        <div><span class="kbd">/</span><em>{{ $t('hero.tipSearch') }}</em></div>
+        <div><span class="kbd">Ctrl</span><span class="kbd">K</span><em>{{ $t('header.palette') }}</em></div>
       </div>
     </div>
 
     <div v-else-if="onlyPlaceholders" class="none">
       <SearchX :size="34" :stroke-width="1.6" />
-      <h3>No torrents match</h3>
-      <p>Try a different filter or clear your search.</p>
-      <button class="btn btn-sm" @click="ui.filter = 'all'; ui.category = null; ui.search = ''">Reset filters</button>
+      <h3>{{ $t('none.title') }}</h3>
+      <p>{{ $t('none.text') }}</p>
+      <button class="btn btn-sm" @click="ui.filter = 'all'; ui.category = null; ui.search = ''">{{ $t('none.reset') }}</button>
     </div>
   </div>
 </template>
@@ -81,11 +81,7 @@ import TorrentRow from '../components/TorrentRow.vue'
 const ui = useUi()
 const engine = useEngine()
 
-const SORTS = [
-  { k: 'addedAt', l: 'Date added' }, { k: 'name', l: 'Name' }, { k: 'progress', l: 'Progress' }, { k: 'size', l: 'Size' },
-  { k: 'downSpeed', l: 'Download speed' }, { k: 'upSpeed', l: 'Upload speed' }, { k: 'eta', l: 'Time remaining' },
-  { k: 'ratio', l: 'Ratio' }, { k: 'queuePos', l: 'Queue order' }
-]
+const SORTS = ['addedAt', 'name', 'progress', 'size', 'downSpeed', 'upSpeed', 'eta', 'ratio', 'queuePos']
 const cmp = {
   name: (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }),
   eta: (a, b) => (a.eta ?? Infinity) - (b.eta ?? Infinity)
@@ -141,10 +137,10 @@ const catOf = t => (t.category ? engine.categoryOf(t.category) : null)
 .view { padding-top: 6px; container: view / inline-size; }
 .toolbar { display: flex; align-items: center; gap: 10px; min-height: 38px; margin-bottom: 10px; position: sticky; top: -4px; z-index: 5; padding: 4px 2px; }
 .grow { flex: 1; }
-.check { width: 22px; height: 22px; margin: 0 5px 0 14px; border-radius: 7px; border: 1.5px solid var(--border-2); background: transparent; display: grid; place-items: center; padding: 0; color: #fff; flex: none; transition: all .15s; }
+.check { width: 22px; height: 22px; margin-inline: 14px 5px; border-radius: 7px; border: 1.5px solid var(--border-2); background: transparent; display: grid; place-items: center; padding: 0; color: #fff; flex: none; transition: all .15s; }
 .check:hover { border-color: var(--accent); }
 .check.on { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; }
-.selcount { font-size: 13.5px; margin-right: 6px; white-space: nowrap; }
+.selcount { font-size: 13.5px; margin-inline-end: 6px; white-space: nowrap; }
 .sort { display: flex; gap: 8px; align-items: center; }
 .sort .select { width: 170px; }
 .list { display: grid; gap: 10px; container: list / inline-size; position: relative; }
@@ -153,10 +149,10 @@ const catOf = t => (t.category ? engine.categoryOf(t.category) : null)
 .list-enter-active { transition: all .4s var(--ease); }
 .list-leave-active { transition: all .25s var(--ease); position: absolute; width: 100%; z-index: 0; }
 .list-enter-from { opacity: 0; transform: translateY(14px) scale(.98); }
-.list-leave-to { opacity: 0; transform: translateX(-30px); }
+.list-leave-to { opacity: 0; transform: translateX(calc(-30px * var(--dir))); }
 .catwrap { position: relative; }
-.catmenu { position: absolute; top: 36px; left: 0; z-index: 20; min-width: 170px; padding: 6px; border-radius: var(--r-md); display: grid; }
-.catmenu button { display: flex; align-items: center; gap: 9px; padding: 7px 10px; border: 0; background: none; border-radius: var(--r-sm); text-align: left; font-size: 13px; }
+.catmenu { position: absolute; top: 36px; inset-inline-start: 0; z-index: 20; min-width: 170px; padding: 6px; border-radius: var(--r-md); display: grid; }
+.catmenu button { display: flex; align-items: center; gap: 9px; padding: 7px 10px; border: 0; background: none; border-radius: var(--r-sm); text-align: start; font-size: 13px; }
 .catmenu button:hover { background: var(--surface-3); }
 .catmenu i { width: 9px; height: 9px; border-radius: 50%; }
 
@@ -167,7 +163,7 @@ const catOf = t => (t.category ? engine.categoryOf(t.category) : null)
 .cta .btn { --h: 42px; padding: 0 20px; font-size: 14px; }
 .tips { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; margin-top: 34px; color: var(--text-3); font-size: 12.5px; }
 .tips div { display: flex; align-items: center; gap: 5px; }
-.tips em { font-style: normal; margin-left: 6px; }
+.tips em { font-style: normal; margin-inline-start: 6px; }
 .orb { position: relative; width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(from 180deg, var(--accent), var(--accent-3), var(--accent-2), var(--accent)); animation: spin 14s linear infinite; filter: blur(0.3px); box-shadow: 0 0 80px -10px var(--accent); }
 .orb-in { width: 108px; height: 108px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); color: var(--accent); animation: spin 14s linear infinite reverse; }
 .none { display: grid; justify-items: center; gap: 4px; text-align: center; padding: 70px 20px; color: var(--text-3); }

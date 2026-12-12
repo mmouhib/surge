@@ -1,19 +1,19 @@
 <template>
-  <BaseModal :title="items.length === 1 ? 'Remove torrent?' : `Remove ${items.length} torrents?`" width="480px" @close="ui.removeIds = null">
+  <BaseModal :title="$t('remove.title', { n: items.length })" width="480px" @close="ui.removeIds = null">
     <ul class="names">
       <li v-for="t in items.slice(0, 4)" :key="t.id"><span class="truncate">{{ t.name }}</span><em>{{ bytes(t.size) }}</em></li>
-      <li v-if="items.length > 4" class="more">and {{ items.length - 4 }} more…</li>
+      <li v-if="items.length > 4" class="more">{{ $t('remove.more', { n: items.length - 4 }) }}</li>
     </ul>
     <label class="opt" :class="{ danger: deleteFiles }">
       <div>
-        <b>Also delete downloaded files</b>
-        <span>{{ deleteFiles ? 'The data on disk will be permanently deleted. This cannot be undone.' : 'Files stay on disk — only the torrent is removed from Surge.' }}</span>
+        <b>{{ $t('remove.alsoDelete') }}</b>
+        <span>{{ deleteFiles ? $t('remove.deleteWarn') : $t('remove.keepNote') }}</span>
       </div>
       <BaseSwitch v-model="deleteFiles" />
     </label>
     <template #footer>
-      <button class="btn" @click="ui.removeIds = null">Cancel</button>
-      <button class="btn" :class="deleteFiles ? 'btn-danger-solid' : 'btn-danger'" :disabled="busy" @click="confirm"><Trash2 />{{ deleteFiles ? 'Delete torrent & files' : 'Remove torrent' }}</button>
+      <button class="btn" @click="ui.removeIds = null">{{ $t('common.cancel') }}</button>
+      <button class="btn" :class="deleteFiles ? 'btn-danger-solid' : 'btn-danger'" :disabled="busy" @click="confirm"><Trash2 />{{ deleteFiles ? $t('remove.deleteBtn') : $t('remove.removeBtn') }}</button>
     </template>
   </BaseModal>
 </template>
