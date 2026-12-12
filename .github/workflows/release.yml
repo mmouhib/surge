@@ -35,10 +35,10 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # full history + tags for the changelog and the commit count
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Compute version
@@ -53,7 +53,7 @@ jobs:
         run: |
           echo "# Surge ${{ steps.version.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
           cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-notes
           path: release-notes.md
@@ -79,8 +79,8 @@ jobs:
             artifact: debian
             files: release/surge_*_amd64.deb
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -90,6 +90,7 @@ jobs:
       - name: Build the UI
         run: npm run build
       - name: Package (${{ matrix.label }})
+        shell: bash
         run: npm run ${{ matrix.script }} -- -c.extraMetadata.version=${{ needs.prepare.outputs.version }}
 
       # Install the real package and boot it: proves the shipped app starts, serves its UI and loads native modules.
@@ -124,7 +125,7 @@ jobs:
           cat "$SURGE_DATA/smoke.json"
           node -e "if (!require(process.env.SURGE_DATA + '/smoke.json').ok) process.exit(1)"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
           path: ${{ matrix.files }}
@@ -143,7 +144,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       VERSION: ${{ needs.prepare.outputs.version }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: assets
           merge-multiple: true
