@@ -64,6 +64,22 @@ Environment: `PORT` (default 8787; the desktop app falls back to a random port i
 
 **Shortcuts** — `Ctrl/⌘+K` palette · `Ctrl/⌘+O` add · paste a magnet anywhere · `/` search · `Del` remove · `Esc` close
 
+## Releases
+
+Every push to `main` publishes a **GitHub Release** automatically (`.github/workflows/release.yml`):
+
+| Platform | File |
+| --- | --- |
+| Windows (x64) | `Surge-Setup-<version>-win-x64.exe` — installer, per-user, choose the folder |
+| Debian / Ubuntu (x64) | `surge-torrent_<version>_amd64.deb` — `sudo apt install ./surge-torrent_<version>_amd64.deb` |
+
+- **Version** is `MAJOR.MINOR` from `package.json` plus the commit count on `main` (`1.0.12`, `1.0.13`, …). Bump the minor/major in `package.json` for bigger releases.
+- **Changelog** is generated from git history by `scripts/changelog.mjs`: Conventional Commits (`feat:`, `fix(scope):`, `feat!:`) are grouped into sections, plain commits are grouped by their leading verb, and bullet lists in the commit body become detail lines. Add `[skip changelog]` to a commit message to leave it out.
+- **Every build is tested before publishing**: the workflow installs the real package on Windows and Ubuntu (under Xvfb) and boots it with `--smoke-test`, which must serve its UI and connect before the release is created. Docs-only pushes (`*.md`) don't release.
+- Each release includes `SHA256SUMS.txt`. Installers are **not code-signed**, so Windows SmartScreen will warn on first run.
+- Dry run: Actions → Release → *Run workflow* (leave "dry run" ticked) builds and tests without publishing.
+- Build locally: `npm run pack:win` or `npm run pack:linux` (output in `release/`).
+
 ## Translations
 
 Strings live in `src/i18n/locales/*.json` (flat dotted keys, `{placeholders}`, CLDR plural objects). The translator is a

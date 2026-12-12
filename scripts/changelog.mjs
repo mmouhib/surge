@@ -90,7 +90,7 @@ if (!any) out.push('_No user-facing changes in this release._', '')
 
 out.push('### Downloads', '',
   `- **Windows (x64):** \`Surge-Setup-${version}-win-x64.exe\``,
-  `- **Debian / Ubuntu (x64):** \`surge_${version}_amd64.deb\` — install with \`sudo apt install ./surge_${version}_amd64.deb\``,
+  `- **Debian / Ubuntu (x64):** \`surge-torrent_${version}_amd64.deb\` — install with \`sudo apt install ./surge-torrent_${version}_amd64.deb\``,
   '- `SHA256SUMS.txt` lists a checksum for every file.', '')
 if (repo && from) out.push(`**Full changelog:** https://github.com/${repo}/compare/${from}...v${version}`, '')
 else if (repo) out.push(`**Full changelog:** https://github.com/${repo}/commits/v${version}`, '')

@@ -111,7 +111,7 @@
       "executableName": "surge"
     },
     "deb": {
-      "artifactName": "surge_${version}_amd64.${ext}",
+      "artifactName": "surge-torrent_${version}_amd64.${ext}",
       "packageCategory": "net"
     }
   }

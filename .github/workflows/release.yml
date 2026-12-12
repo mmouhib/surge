@@ -5,7 +5,7 @@ name: Release
 # Run it by hand ("Run workflow") for a dry run that builds and tests everything but publishes nothing.
 on:
   push:
-    branches: [main, feature/release-pipeline] # TEMP-DRYRUN
+    branches: [main]
     paths-ignore:
       - '**/*.md'
       - '.gitignore'
@@ -77,7 +77,7 @@ jobs:
             os: ubuntu-latest
             script: pack:linux
             artifact: debian
-            files: release/surge_*_amd64.deb
+            files: release/surge-torrent_*_amd64.deb
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -116,7 +116,7 @@ jobs:
       - name: Smoke test the Debian package
         if: matrix.os == 'ubuntu-latest'
         run: |
-          deb=$(ls release/surge_*_amd64.deb)
+          deb=$(ls release/surge-torrent_*_amd64.deb)
           dpkg-deb --info "$deb"
           sudo apt-get update
           sudo apt-get install -y xvfb "./$deb"
