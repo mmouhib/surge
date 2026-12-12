@@ -1,0 +1,166 @@
+name: Release
+
+# Every push to main publishes a new GitHub Release with a Windows installer and a Debian package.
+# Version = MAJOR.MINOR from package.json + the number of commits on the branch (monotonic, no bot commits needed).
+# Run it by hand ("Run workflow") for a dry run that builds and tests everything but publishes nothing.
+on:
+  push:
+    branches: [main, feature/release-pipeline] # TEMP-DRYRUN
+    paths-ignore:
+      - '**/*.md'
+      - '.gitignore'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build and test only — do not publish a release
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+  CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+jobs:
+  prepare:
+    name: Version & changelog
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history + tags for the changelog and the commit count
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Compute version
+        id: version
+        run: |
+          base=$(node -p "require('./package.json').version.split('.').slice(0, 2).join('.')")
+          count=$(git rev-list --count HEAD)
+          echo "version=${base}.${count}" >> "$GITHUB_OUTPUT"
+      - name: Generate release notes
+        run: node scripts/changelog.mjs --version "${{ steps.version.outputs.version }}" --repo "$GITHUB_REPOSITORY" > release-notes.md
+      - name: Show release notes
+        run: |
+          echo "# Surge ${{ steps.version.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
+          cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: release-notes.md
+          if-no-files-found: error
+
+  build:
+    name: Build · ${{ matrix.label }}
+    needs: prepare
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Windows
+            os: windows-latest
+            script: pack:win
+            artifact: windows
+            files: release/Surge-Setup-*-win-x64.exe
+          - label: Debian
+            os: ubuntu-latest
+            script: pack:linux
+            artifact: debian
+            files: release/surge_*_amd64.deb
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Validate translations
+        run: npm run i18n:check
+      - name: Build the UI
+        run: npm run build
+      - name: Package (${{ matrix.label }})
+        run: npm run ${{ matrix.script }} -- -c.extraMetadata.version=${{ needs.prepare.outputs.version }}
+
+      # Install the real package and boot it: proves the shipped app starts, serves its UI and loads native modules.
+      - name: Smoke test the Windows installer
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem release\Surge-Setup-*-win-x64.exe | Select-Object -First 1
+          $dir = Join-Path $env:RUNNER_TEMP 'SurgeInstall'
+          $p = Start-Process -FilePath $installer.FullName -ArgumentList '/S', "/D=$dir" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "installer exited with $($p.ExitCode)" }
+          if (-not (Test-Path "$dir\Surge.exe")) { throw 'Surge.exe missing after install' }
+          $data = Join-Path $env:RUNNER_TEMP 'smoke-data'
+          New-Item -ItemType Directory $data -Force | Out-Null
+          $env:SURGE_DATA = $data
+          $env:PORT = '8797'
+          $app = Start-Process -FilePath "$dir\Surge.exe" -ArgumentList '--smoke-test' -PassThru
+          if (-not $app.WaitForExit(120000)) { $app.Kill(); throw 'smoke test timed out' }
+          $result = Get-Content "$data\smoke.json" -Raw
+          Write-Host $result
+          if ($app.ExitCode -ne 0 -or -not ($result | ConvertFrom-Json).ok) { throw "smoke test failed (exit code $($app.ExitCode))" }
+
+      - name: Smoke test the Debian package
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          deb=$(ls release/surge_*_amd64.deb)
+          dpkg-deb --info "$deb"
+          sudo apt-get update
+          sudo apt-get install -y xvfb "./$deb"
+          export SURGE_DATA="$RUNNER_TEMP/smoke-data" PORT=8797
+          xvfb-run -a --server-args="-screen 0 1280x800x24" surge --no-sandbox --disable-gpu --disable-dev-shm-usage --smoke-test
+          cat "$SURGE_DATA/smoke.json"
+          node -e "if (!require(process.env.SURGE_DATA + '/smoke.json').ok) process.exit(1)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: [prepare, build]
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Publish
+        run: |
+          tag="v${VERSION}"
+          cd assets
+          sha256sum *.exe *.deb > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Release $tag exists (re-run): refreshing its assets and notes"
+            gh release upload "$tag" *.exe *.deb SHA256SUMS.txt --clobber
+            gh release edit "$tag" --notes-file release-notes.md
+          else
+            gh release create "$tag" *.exe *.deb SHA256SUMS.txt \
+              --target "$GITHUB_SHA" \
+              --title "Surge ${VERSION}" \
+              --notes-file release-notes.md \
+              --latest
+          fi

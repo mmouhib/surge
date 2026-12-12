@@ -18,6 +18,7 @@ const THEMES = {
   light: { color: '#f3f4f9', symbolColor: '#4b5168' }
 }
 const isMac = process.platform === 'darwin'
+const SMOKE = process.argv.includes('--smoke-test') // CI: boot, verify, write smoke.json, exit
 const hideToTray = process.platform !== 'linux' // many Linux desktops have no tray: just quit there
 
 let surge = null
@@ -35,6 +36,8 @@ try { lang = fs.readFileSync(localeFile(), 'utf8').trim() } catch { /* first run
 const L = () => STRINGS[lang] || STRINGS.en
 
 app.setAppUserModelId('app.surge.torrent')
+// a smoke test must never collide with (or touch the profile of) a real running copy
+if (SMOKE) app.setPath('userData', path.join(DATA_DIR, 'electron-smoke'))
 
 if (!app.requestSingleInstanceLock()) {
   // another Surge already owns the data folder: hand our arguments over and leave
@@ -133,6 +136,8 @@ function createWindow () {
   const origin = `http://127.0.0.1:${surge.port}`
   win.loadURL(`${origin}/`)
 
+  if (SMOKE) win.webContents.once('did-finish-load', () => runSmokeTest(origin))
+
   win.once('ready-to-show', () => {
     if (st.maximized) win.maximize()
     if (!process.argv.includes('--hidden')) win.show()
@@ -205,6 +210,33 @@ function createTray () {
   }, 2000).unref()
 }
 
+// ───────────────────────── smoke test (CI) ─────────────────────────
+async function runSmokeTest (origin) {
+  const result = { ok: false, version: app.getVersion(), platform: process.platform, packaged: app.isPackaged }
+  try {
+    const api = await fetch(`${origin}/api/bootstrap`)
+    result.api = api.status
+    await new Promise(r => setTimeout(r, 2500)) // let the UI mount and connect its WebSocket
+    const ui = await win.webContents.executeJavaScript(`({
+      shell: !!document.querySelector('.shell'),
+      desktop: !!window.surgeDesktop,
+      online: !!document.querySelector('.conn.ok'),
+      lang: document.documentElement.lang,
+      title: document.title
+    })`)
+    Object.assign(result, ui)
+    result.utp = !!surge.engine.client.utp
+    result.ok = api.ok && ui.shell && ui.desktop && ui.online
+  } catch (err) {
+    result.error = String(err && err.stack ? err.stack : err)
+  }
+  try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(path.join(DATA_DIR, 'smoke.json'), JSON.stringify(result, null, 2)) } catch { /* reported via exit code */ }
+  console.log('SMOKE ' + JSON.stringify(result))
+  // shut the engine down like a real quit does; exiting with live sockets can crash native modules
+  try { await Promise.race([surge.close(), new Promise(r => setTimeout(r, 8000))]) } catch { /* exiting anyway */ }
+  app.exit(result.ok ? 0 : 1)
+}
+
 // ───────────────────────── boot ─────────────────────────
 async function boot () {
   app.on('second-instance', (_e, argv) => {
@@ -261,6 +293,7 @@ async function boot () {
   })
 
   createWindow()
-  createTray()
-  addTargets(targetsFrom(process.argv))
+  if (!SMOKE) createTray()
+  if (!SMOKE) addTargets(targetsFrom(process.argv))
+  if (SMOKE) setTimeout(() => { console.error('SMOKE TIMEOUT'); app.exit(2) }, 60_000).unref()
 }

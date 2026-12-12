@@ -13,7 +13,10 @@
     "serve": "npm run build && npm start",
     "desktop": "vite build && electron .",
     "desktop:fast": "electron .",
-    "i18n:check": "node tools/check-locale.cjs"
+    "i18n:check": "node tools/check-locale.cjs",
+    "pack:win": "electron-builder --win --publish never",
+    "pack:linux": "electron-builder --linux --publish never",
+    "pack:dir": "electron-builder --dir --publish never"
   },
   "engines": {
     "node": ">=20"
@@ -30,11 +33,86 @@
     "@vitejs/plugin-vue": "^6.1.1",
     "concurrently": "^10.1.0",
     "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "lucide-vue-next": "^1.0.0",
     "pinia": "^4.1.0",
     "vite": "^8.4.2",
     "vue": "^3.5.47",
     "vue-router": "^5.7.1"
   },
-  "main": "electron/main.cjs"
+  "main": "electron/main.cjs",
+  "author": {
+    "name": "mouhib",
+    "email": "iwritebadcode@github.com"
+  },
+  "homepage": "https://github.com/mmouhib/surge",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mmouhib/surge.git"
+  },
+  "keywords": [
+    "torrent",
+    "bittorrent",
+    "webtorrent",
+    "vue",
+    "electron"
+  ],
+  "build": {
+    "appId": "app.surge.torrent",
+    "productName": "Surge",
+    "copyright": "Surge contributors",
+    "directories": {
+      "buildResources": "build",
+      "output": "release"
+    },
+    "files": [
+      "electron/**",
+      "server/**",
+      "dist/**",
+      "package.json",
+      "!**/*.map",
+      "!**/prebuilds/{android,ios,darwin}*/**"
+    ],
+    "asar": true,
+    "npmRebuild": false,
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "Surge-Setup-${version}-win-x64.${ext}",
+      "shortcutName": "Surge"
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Network",
+      "maintainer": "mouhib <iwritebadcode@github.com>",
+      "synopsis": "A modern torrent client",
+      "description": "Surge is a modern BitTorrent client with queueing, per-file priorities, streaming, torrent creation and a polished multilingual interface.",
+      "executableName": "surge"
+    },
+    "deb": {
+      "artifactName": "surge_${version}_amd64.${ext}",
+      "packageCategory": "net"
+    }
+  }
 }
