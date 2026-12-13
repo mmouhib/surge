@@ -7,7 +7,14 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import WebTorrent from 'webtorrent'
+import net from 'node:net'
 import parseTorrent, { toTorrentFile } from 'parse-torrent'
+import { installFastPicker } from './picker.js'
+
+// Above this many pieces, WebTorrent's rarest-first request loop costs more CPU than the network can feed
+// (measured: see tools/bench.mjs), so "auto" switches those torrents to sequential piece order.
+export const AUTO_SEQUENTIAL_PIECES = 4000
+const SETTINGS_DEFAULTS_VERSION = 2
 
 export const PUBLIC_TRACKERS = [
   'udp://tracker.opentrackr.org:1337/announce',
@@ -35,8 +42,8 @@ export const DEFAULT_SETTINGS = {
   altUploadLimit: 50,
   altSpeedActive: false,
   // connection
-  listenPort: 0,
-  maxConnsPerTorrent: 55,
+  listenPort: 0, // 0 = pick a random free port once, then remember it
+  maxConnsPerTorrent: 100,
   dht: true,
   lsd: true,
   pex: true,
@@ -46,6 +53,7 @@ export const DEFAULT_SETTINGS = {
   // behaviour
   extraTrackers: [],
   sequentialByDefault: false,
+  pieceStrategy: 'auto', // auto | rarest | sequential
   startPaused: false,
   notifications: true
 }
@@ -110,10 +118,26 @@ function sanitizeSettings (patch, cur) {
   for (const k of ['altSpeedActive', 'dht', 'lsd', 'pex', 'upnp', 'utp', 'webSeeds', 'sequentialByDefault', 'startPaused', 'notifications']) {
     if (k in patch) s[k] = bool(patch[k], cur[k])
   }
+  if (['auto', 'rarest', 'sequential'].includes(patch.pieceStrategy)) s.pieceStrategy = patch.pieceStrategy
   if (Array.isArray(patch.extraTrackers)) {
     s.extraTrackers = [...new Set(patch.extraTrackers.map(x => String(x).trim()).filter(x => /^(udp|http|https|ws|wss):\/\//i.test(x)))].slice(0, 100)
   }
   return s
+}
+
+const portFree = port => new Promise(resolve => {
+  const srv = net.createServer()
+  srv.once('error', () => resolve(false))
+  srv.once('listening', () => srv.close(() => resolve(true)))
+  srv.listen(port) // no host: bind exactly like WebTorrent does (dual-stack), or a busy port can look free
+})
+
+async function randomFreePort () {
+  for (let i = 0; i < 25; i++) {
+    const p = 30000 + Math.floor(Math.random() * 30000)
+    if (await portFree(p)) return p
+  }
+  return 0
 }
 
 async function writeJson (file, data) {
@@ -161,7 +185,12 @@ export class Engine extends EventEmitter {
   // ───────────────────────── lifecycle ─────────────────────────
   async init () {
     await fs.mkdir(path.join(this.dataDir, 'torrents'), { recursive: true })
-    this.settings = sanitizeSettings(await readJson(path.join(this.dataDir, 'settings.json'), {}), DEFAULT_SETTINGS)
+    const rawSettings = await readJson(path.join(this.dataDir, 'settings.json'), {})
+    // one-time migration of old defaults (they were saved verbatim by earlier versions)
+    if ((rawSettings.defaultsVersion || 1) < SETTINGS_DEFAULTS_VERSION && rawSettings.maxConnsPerTorrent === 55) rawSettings.maxConnsPerTorrent = DEFAULT_SETTINGS.maxConnsPerTorrent
+    this.settings = sanitizeSettings(rawSettings, DEFAULT_SETTINGS)
+    this.settings.defaultsVersion = SETTINGS_DEFAULTS_VERSION
+    if ((rawSettings.defaultsVersion || 1) < SETTINGS_DEFAULTS_VERSION) await this._saveSettings()
     const state = await readJson(path.join(this.dataDir, 'state.json'), { records: [], totals: {} })
     this.totals = { downloaded: state.totals?.downloaded || 0, uploaded: state.totals?.uploaded || 0 }
     for (const r of state.records || []) {
@@ -169,7 +198,7 @@ export class Engine extends EventEmitter {
       this.records.set(r.id, this._hydrate(r))
     }
     await fs.mkdir(this.settings.downloadPath, { recursive: true }).catch(() => {})
-    this._createClient()
+    this._createClient(await this._resolvePort())
     this._timer = setInterval(() => this._tick(), 1000)
     this._tick()
   }
@@ -187,11 +216,23 @@ export class Engine extends EventEmitter {
     return rec
   }
 
-  _createClient () {
+  // A stable port makes router forwarding / UPnP behave. Pick one at random the first time and remember it;
+  // if it is busy later (another client, a second Surge), use a free one for this session only.
+  async _resolvePort () {
+    let port = this.settings.listenPort
+    if (!port) {
+      port = await randomFreePort()
+      if (port) { this.settings.listenPort = port; await this._saveSettings() }
+      return port
+    }
+    return (await portFree(port)) ? port : 0
+  }
+
+  _createClient (port = 0) {
     const s = this.settings
     const limit = this._effectiveLimits()
     this.client = new WebTorrent({
-      torrentPort: s.listenPort,
+      torrentPort: port,
       maxConns: s.maxConnsPerTorrent,
       dht: s.dht,
       lsd: s.lsd,
@@ -218,10 +259,18 @@ export class Engine extends EventEmitter {
     this.client.throttleUpload(l.up ? l.up * 1024 : -1)
   }
 
+  // tolerate a client that already destroyed itself after a fatal error
+  _destroyClient () {
+    return new Promise(resolve => {
+      if (!this.client || this.client.destroyed) return resolve()
+      try { this.client.destroy(() => resolve()) } catch { resolve() }
+    })
+  }
+
   async restartEngine () {
     await Promise.all([...this.records.values()].map(r => this._stop(r)))
-    await new Promise(resolve => this.client.destroy(() => resolve()))
-    this._createClient()
+    await this._destroyClient()
+    this._createClient(await this._resolvePort())
     this.restartRequired = false
     this.emit('event', { type: 'info', code: 'engineRestarted', message: 'Engine restarted with new connection settings' })
   }
@@ -230,7 +279,7 @@ export class Engine extends EventEmitter {
     clearInterval(this._timer)
     await Promise.all([...this.records.values()].map(r => this._stop(r)))
     await this._save(true)
-    await new Promise(resolve => this.client.destroy(() => resolve()))
+    await this._destroyClient()
   }
 
   // ───────────────────────── persistence ─────────────────────────
@@ -261,6 +310,7 @@ export class Engine extends EventEmitter {
     if (RESTART_KEYS.some(k => before[k] !== this.settings[k])) this.restartRequired = true
     this.client.enableWebSeeds = this.settings.webSeeds
     this._applyLimits()
+    if (before.pieceStrategy !== this.settings.pieceStrategy) for (const r of this.records.values()) if (r.t?.ready) r.t.strategy = this._strategyFor(r)
     await this._saveSettings()
     return { settings: this.settings, restartRequired: this.restartRequired }
   }
@@ -425,7 +475,7 @@ export class Engine extends EventEmitter {
       await fs.mkdir(rec.path, { recursive: true })
       const opts = {
         path: rec.path,
-        strategy: rec.sequential ? 'sequential' : 'rarest',
+        strategy: this._strategyFor(rec),
         deselect: true, // we select files explicitly so priorities can be changed later
         announce: this.settings.extraTrackers.length ? [...this.settings.extraTrackers] : undefined
       }
@@ -462,8 +512,18 @@ export class Engine extends EventEmitter {
     if (t.ready) { this._onReady(rec, t) }
   }
 
+  // Effective piece-selection order for a torrent: the per-torrent "sequential" switch wins, then the global setting;
+  // "auto" keeps rarest-first (best for the swarm) unless the torrent has so many pieces that it becomes the bottleneck.
+  _strategyFor (rec) {
+    if (rec.sequential) return 'sequential'
+    const mode = this.settings.pieceStrategy
+    if (mode === 'sequential' || mode === 'rarest') return mode
+    return rec.numPieces > AUTO_SEQUENTIAL_PIECES ? 'sequential' : 'rarest'
+  }
+
   async _onMetadata (rec, t) {
     if (rec.t !== t) return
+    installFastPicker(t) // before the first request is made
     const first = !rec.hasMetadata
     try {
       const parsed = await parseTorrent(Buffer.from(t.torrentFile))
@@ -472,6 +532,7 @@ export class Engine extends EventEmitter {
       rec.name = t.name; rec.size = t.length; rec.hasMetadata = true
       rec.files = t.files.map(f => ({ path: f.path, name: f.name, length: f.length }))
     }
+    if (rec.t === t) t.strategy = this._strategyFor(rec) // piece count is known now (magnet links learn it here)
     if (first) {
       await fs.writeFile(this._torrentFile(rec.id), Buffer.from(t.torrentFile)).catch(() => {})
       this.emit('event', { type: 'metadata', id: rec.id, name: rec.name })
@@ -481,7 +542,7 @@ export class Engine extends EventEmitter {
 
   _onReady (rec, t) {
     if (rec.t !== t) return
-    t.strategy = rec.sequential ? 'sequential' : 'rarest'
+    t.strategy = this._strategyFor(rec)
     this._applySelection(rec, t)
     // keep announced trackers' stats
     this._hookTrackers(rec, t)
@@ -778,6 +839,8 @@ export class Engine extends EventEmitter {
         created: rec.meta?.created || null,
         isPrivate: !!rec.meta?.private,
         warning: rec.warning || null,
+        strategy: this._strategyFor(rec),
+        strategyAuto: !rec.sequential && this.settings.pieceStrategy === 'auto',
         wired: live ? t.numPeers : 0,
         queuedPeers: live ? t._queue?.length || 0 : 0,
         received: live ? t.received : 0,
@@ -879,7 +942,7 @@ export class Engine extends EventEmitter {
     if ('category' in patch) r.category = this.settings.categories.some(c => c.id === patch.category) ? patch.category : ''
     if ('sequential' in patch) {
       r.sequential = !!patch.sequential
-      if (r.t?.ready) r.t.strategy = r.sequential ? 'sequential' : 'rarest'
+      if (r.t?.ready) r.t.strategy = this._strategyFor(r)
     }
     this._touch()
     return this.summary(r)

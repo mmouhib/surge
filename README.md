@@ -64,6 +64,28 @@ Environment: `PORT` (default 8787; the desktop app falls back to a random port i
 
 **Shortcuts** — `Ctrl/⌘+K` palette · `Ctrl/⌘+O` add · paste a magnet anywhere · `/` search · `Del` remove · `Esc` close
 
+## Performance notes
+
+**Piece selection.** WebTorrent's rarest-first picker scans every piece on each request and keeps re-offering pieces
+you already have, so its cost grows with the number of pieces. Surge (a) installs a drop-in picker
+(`server/picker.js`) that skips finished pieces — identical choices, 2–4× less overhead — and (b) in **Auto** mode
+(Settings → Downloads → Piece selection) switches torrents above 4000 pieces to sequential order, where rarest-first
+would cap throughput. `Rarest first` and `Sequential` can also be forced, and the per-torrent *Sequential download*
+switch always wins. Measured on loopback (256 MB, one seeder — a CPU ceiling, not an internet speed):
+
+| Pieces | Stock rarest | Surge picker | Sequential |
+| ---: | ---: | ---: | ---: |
+| 1,024 | 20 MB/s | 44 MB/s | 108 MB/s |
+| 2,048 | 13 MB/s | 37 MB/s | 124 MB/s |
+| 4,096 | 6 MB/s | 27 MB/s | 102 MB/s |
+| 8,192 | did not finish (~5) | 16 MB/s | 80 MB/s |
+
+Reproduce with `npm run bench` (`-- --size 256 --pieces 256,128,64,32`); `npm test` property-tests the picker.
+Sequential order is less friendly to the swarm than rarest-first; Auto only uses it where rarest-first can't keep up.
+
+**Connections.** 100 per torrent by default (was 55), and a random listening port is chosen once and remembered so
+router forwarding / UPnP stays valid between launches (if it is busy, a free port is used for that session).
+
 ## Releases
 
 Every push to `main` publishes a **GitHub Release** automatically (`.github/workflows/release.yml`):

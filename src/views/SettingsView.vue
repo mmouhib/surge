@@ -65,6 +65,14 @@
           <div class="lbl"><b>{{ $t('set.seqDefault') }}</b><span>{{ $t('set.seqDefaultHint') }}</span></div>
           <BaseSwitch v-model="form.sequentialByDefault" />
         </div>
+        <div class="row">
+          <div class="lbl"><b>{{ $t('set.pieceStrategy') }}</b><span>{{ $t('set.pieceStrategyHint') }}</span></div>
+          <select v-model="form.pieceStrategy" class="select input-sm strat">
+            <option value="auto">{{ $t('set.strategyAuto') }}</option>
+            <option value="rarest">{{ $t('set.strategyRarest') }}</option>
+            <option value="sequential">{{ $t('set.strategySequential') }}</option>
+          </select>
+        </div>
       </section>
 
       <section id="categories" class="card sec">
@@ -244,6 +252,7 @@ const shortcuts = computed(() => [
 .seg button { display: flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--text-3); height: 30px; padding: 0 12px; border-radius: 8px; font-size: 12.5px; font-weight: 650; }
 .seg button.on { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; box-shadow: var(--shadow-sm); }
 .swatches { display: flex; gap: 10px; }
+.row select.strat { width: 210px; flex: none; }
 .langs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; padding: 12px 0 4px; border-top: 1px solid var(--border); }
 .lang { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 14px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--surface-2); font-size: 14px; text-align: start; transition: all .15s; }
 .lang b { font-weight: 620; }

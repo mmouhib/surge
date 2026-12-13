@@ -86,6 +86,7 @@ const rows = computed(() => {
     [tr('ov.details'), [
       [tr('ov.totalSize'), bytes(t.size)], [tr('ov.selected'), bytes(t.selSize)],
       [tr('ov.pieces'), i.numPieces ? `${i.numPieces.toLocaleString()} × ${bytes(i.pieceLength, 0)}` : '—'],
+      [tr('set.pieceStrategy'), i.strategy ? tr(i.strategy === 'sequential' ? 'set.strategySequential' : 'set.strategyRarest') + (i.strategyAuto && i.numPieces ? ` · ${tr('ov.strategyAutoNote', { n: i.numPieces })}` : '') : '—'],
       [tr('ov.added'), `${dateTime(t.addedAt)} (${ago(t.addedAt)})`],
       [tr('ov.completed'), t.completedAt ? dateTime(t.completedAt) : '—'],
       [tr('ov.created'), i.created ? `${dateTime(i.created)}${i.createdBy ? ' · ' + i.createdBy : ''}` : (i.createdBy || '—')]

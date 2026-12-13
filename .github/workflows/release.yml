@@ -87,6 +87,8 @@ jobs:
       - run: npm ci
       - name: Validate translations
         run: npm run i18n:check
+      - name: Unit tests
+        run: npm test
       - name: Build the UI
         run: npm run build
       - name: Package (${{ matrix.label }})

@@ -16,7 +16,9 @@
     "i18n:check": "node tools/check-locale.cjs",
     "pack:win": "electron-builder --win --publish never",
     "pack:linux": "electron-builder --linux --publish never",
-    "pack:dir": "electron-builder --dir --publish never"
+    "pack:dir": "electron-builder --dir --publish never",
+    "test": "node tools/test-picker.mjs",
+    "bench": "node tools/bench.mjs"
   },
   "engines": {
     "node": ">=20"
